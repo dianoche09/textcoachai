@@ -23,7 +23,6 @@ const FEATURES = [
   "Practice mode with AI roleplay",
   "WhatsApp & iMessage direct share",
   "Daily challenges & XP rewards",
-  "Priority AI responses",
 ];
 
 const PLAN_CONFIG: Record<string, { label: string; subtitle: string; badge?: string }> = {
