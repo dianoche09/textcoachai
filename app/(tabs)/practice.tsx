@@ -70,6 +70,45 @@ export default function PracticeScreen() {
     setMessages([]);
     setFeedback(null);
     hasCountedRef.current = false;
+    startSession(scene);
+  };
+
+  const startSession = async (scene: typeof PRACTICE_SCENES[0]) => {
+    setIsStreaming(true);
+    setShowTyping(true);
+    const openingMsgId = generateId();
+    let added = false;
+    try {
+      const fullContent = await streamResponse(
+        "practice",
+        { scenario: scene.prompt, messages: [] },
+        (content) => {
+          if (!added) {
+            setShowTyping(false);
+            setMessages([{ id: openingMsgId, role: "assistant", content }]);
+            added = true;
+          } else {
+            setMessages((prev) => {
+              const updated = [...prev];
+              const idx = updated.findIndex((m) => m.id === openingMsgId);
+              if (idx !== -1) updated[idx] = { ...updated[idx], content };
+              return updated;
+            });
+          }
+        },
+      );
+      const parsed = tryParseJSON<{ feedback: boolean }>(fullContent);
+      if (parsed?.feedback === true) {
+        setMessages([]);
+        setFeedback(parsed as any);
+      }
+    } catch {
+      setShowTyping(false);
+      setMessages([{ id: generateId(), role: "assistant", content: "Hey, ready when you are." }]);
+    } finally {
+      setIsStreaming(false);
+      setShowTyping(false);
+    }
   };
 
   const handleSend = async () => {

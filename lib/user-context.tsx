@@ -94,20 +94,14 @@ export function UserProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const consumeDailyUse = useCallback((type: keyof typeof DAILY_LIMITS): boolean => {
-    let allowed = false;
-    setDailyUsage((prev) => {
-      const today = new Date().toDateString();
-      const current = prev.date === today ? prev : { ...DEFAULT_DAILY, date: today };
-      if (current[type] < DAILY_LIMITS[type]) {
-        allowed = true;
-        const next = { ...current, [type]: current[type] + 1 };
-        saveDailyUsage(next);
-        return next;
-      }
-      return current;
-    });
-    return allowed;
-  }, []);
+    const today = new Date().toDateString();
+    const current = dailyUsage.date === today ? dailyUsage : { ...DEFAULT_DAILY, date: today };
+    if (current[type] >= DAILY_LIMITS[type]) return false;
+    const next = { ...current, [type]: current[type] + 1 };
+    setDailyUsage(next);
+    saveDailyUsage(next);
+    return true;
+  }, [dailyUsage]);
 
   const getRemainingUses = useCallback(
     (type: keyof typeof DAILY_LIMITS): number => {

@@ -159,6 +159,8 @@ Rules:
       res.setHeader("X-Accel-Buffering", "no");
       res.flushHeaders();
 
+      const isOpening = !chatMessages || chatMessages.length === 0;
+
       const systemPrompt = `You are playing a character in a text conversation practice. You are: ${scenario}.
 
 Rules:
@@ -166,15 +168,19 @@ Rules:
 - Respond with 1-3 sentences only, like real texting
 - Be realistic and somewhat challenging — this is practice
 - Never break character or acknowledge you're an AI
-- After 5-6 total exchanges (user messages), instead of a normal reply, respond with ONLY this JSON (no other text): {"feedback":true,"overall":"2-3 sentence honest assessment of how they handled the conversation","strengths":["2-3 specific things they did well"],"improvements":["2-3 specific areas to improve"],"score":75}
+${isOpening ? "- Since no messages have been exchanged yet, send the FIRST opening text message to start the conversation in character. Keep it short (1-2 sentences), natural and realistic." : "- After 5-6 total exchanges (user messages), instead of a normal reply, respond with ONLY this JSON (no other text): {\"feedback\":true,\"overall\":\"2-3 sentence honest assessment of how they handled the conversation\",\"strengths\":[\"2-3 specific things they did well\"],\"improvements\":[\"2-3 specific areas to improve\"],\"score\":75}"}
 - The score in feedback is 0-100 based on communication effectiveness`;
+
+      const historyMessages = (chatMessages || []).map((m: { role: string; content: string }) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      }));
 
       const formattedMessages = [
         { role: "system" as const, content: systemPrompt },
-        ...chatMessages.map((m: { role: string; content: string }) => ({
-          role: m.role as "user" | "assistant",
-          content: m.content,
-        })),
+        ...(historyMessages.length === 0
+          ? [{ role: "user" as const, content: "start" }]
+          : historyMessages),
       ];
 
       const stream = await openai.chat.completions.create({
