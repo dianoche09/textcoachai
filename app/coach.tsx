@@ -12,19 +12,32 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
-import Colors from "@/constants/colors";
+
 import { TONES } from "@/constants/data";
 import { streamResponse } from "@/lib/stream";
 import { useUser } from "@/lib/user-context";
+import DarkBackground from "@/components/DarkBackground";
+import IconGlass from "@/components/IconGlass";
+
+const TONE_ICONS: Record<string, keyof typeof Feather.glyphMap> = {
+  zap: "zap",
+  heart: "heart",
+  star: "star",
+  "trending-up": "trending-up",
+};
 
 export default function CoachScreen() {
   const insets = useSafeAreaInsets();
-  const { situationId, situationLabel } = useLocalSearchParams<{ situationId: string; situationLabel: string }>();
+  const { situationId, situationLabel, prefill } = useLocalSearchParams<{
+    situationId: string;
+    situationLabel: string;
+    prefill?: string;
+  }>();
   const { incrementScripts } = useUser();
 
-  const [context, setContext] = useState("");
+  const [context, setContext] = useState(prefill || "");
   const [selectedTone, setSelectedTone] = useState("Confident");
   const [result, setResult] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -48,7 +61,7 @@ export default function CoachScreen() {
       });
       incrementScripts();
       if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (error) {
+    } catch {
       setResult("Something went wrong. Please try again.");
     } finally {
       setIsGenerating(false);
@@ -70,22 +83,26 @@ export default function CoachScreen() {
     } catch {}
   };
 
-  const handleRegenerate = () => {
-    setResult("");
-    handleGenerate();
-  };
-
   const webTop = Platform.OS === "web" ? 67 : 0;
   const webBottom = Platform.OS === "web" ? 34 : 0;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + webTop }]}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Feather name="arrow-left" size={22} color={Colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>{situationLabel || "Coach"}</Text>
-        <View style={{ width: 40 }} />
+    <DarkBackground>
+      <View style={{ paddingTop: insets.top + webTop }}>
+        <View style={styles.header}>
+          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+            <Feather name="chevron-left" size={18} color="rgba(255,255,255,0.5)" />
+          </Pressable>
+          <IconGlass
+            name={isCustom ? "edit-3" : "message-square"}
+            color={isCustom ? "#8B5CF6" : "#F43F5E"}
+            size={40}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerTitle}>{situationLabel || "Custom"}</Text>
+            <Text style={styles.headerSub}>AI Coach</Text>
+          </View>
+        </View>
       </View>
 
       <ScrollView
@@ -94,66 +111,48 @@ export default function CoachScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 + webBottom }]}
         keyboardShouldPersistTaps="handled"
       >
-        {isCustom ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Describe your situation</Text>
-            <TextInput
-              style={styles.textArea}
-              placeholder="e.g., I need to tell my landlord about a leak without sounding demanding..."
-              placeholderTextColor={Colors.text4}
-              multiline
-              value={context}
-              onChangeText={setContext}
-              textAlignVertical="top"
-            />
-          </View>
-        ) : (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Add context (optional)</Text>
-            <TextInput
-              style={styles.textArea}
-              placeholder="Any details to make the message more personal..."
-              placeholderTextColor={Colors.text4}
-              multiline
-              value={context}
-              onChangeText={setContext}
-              textAlignVertical="top"
-            />
-          </View>
-        )}
+        <TextInput
+          style={styles.textArea}
+          placeholder={isCustom ? "Describe what's happening..." : "Add context (optional)..."}
+          placeholderTextColor="rgba(255,255,255,0.25)"
+          multiline
+          value={context}
+          onChangeText={setContext}
+          textAlignVertical="top"
+        />
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Choose a tone</Text>
-          <View style={styles.toneRow}>
-            {TONES.map((tone) => {
-              const isSelected = selectedTone === tone.label;
-              return (
-                <Pressable
-                  key={tone.label}
-                  onPress={() => {
-                    setSelectedTone(tone.label);
-                    if (Platform.OS !== "web") Haptics.selectionAsync();
-                  }}
-                  style={[
-                    styles.toneChip,
-                    {
-                      backgroundColor: isSelected ? tone.color : tone.bg,
-                      borderColor: isSelected ? tone.color : tone.color + "30",
-                    },
-                  ]}
+        <Text style={styles.sectionTitle}>Choose a tone</Text>
+        <View style={styles.toneRow}>
+          {TONES.map((tone) => {
+            const isSelected = selectedTone === tone.label;
+            return (
+              <Pressable
+                key={tone.label}
+                onPress={() => {
+                  setSelectedTone(tone.label);
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                }}
+                style={[
+                  styles.toneChip,
+                  {
+                    backgroundColor: isSelected ? tone.color + "30" : "rgba(255,255,255,0.04)",
+                    borderColor: isSelected ? tone.color + "50" : "rgba(255,255,255,0.08)",
+                  },
+                ]}
+              >
+                <Feather
+                  name={TONE_ICONS[tone.icon] || "zap"}
+                  size={14}
+                  color={isSelected ? tone.color : "rgba(255,255,255,0.4)"}
+                />
+                <Text
+                  style={[styles.toneText, { color: isSelected ? tone.color : "rgba(255,255,255,0.4)" }]}
                 >
-                  <Feather
-                    name={tone.icon as keyof typeof Feather.glyphMap}
-                    size={14}
-                    color={isSelected ? "#fff" : tone.color}
-                  />
-                  <Text style={[styles.toneText, { color: isSelected ? "#fff" : tone.color }]}>
-                    {tone.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                  {tone.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         <Pressable
@@ -161,106 +160,116 @@ export default function CoachScreen() {
           disabled={isGenerating || (isCustom && !context.trim())}
           style={({ pressed }) => [
             styles.generateBtn,
-            {
-              opacity: (isGenerating || (isCustom && !context.trim())) ? 0.6 : pressed ? 0.9 : 1,
-            },
+            { opacity: (isGenerating || (isCustom && !context.trim())) ? 0.5 : pressed ? 0.9 : 1 },
           ]}
         >
+          <LinearGradient
+            colors={["rgba(139,92,246,0.8)", "rgba(99,102,241,0.8)"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           {isGenerating ? (
             <ActivityIndicator color="#fff" size="small" />
           ) : (
             <>
-              <Feather name="zap" size={18} color="#fff" />
-              <Text style={styles.generateText}>Generate Script</Text>
+              <Feather name="zap" size={16} color="#fff" />
+              <Text style={styles.generateText}>Coach Me</Text>
             </>
           )}
         </Pressable>
 
         {(!!result || isGenerating) && (
-          <Animated.View entering={Platform.OS !== "web" ? FadeInDown.duration(300) : undefined} style={styles.resultCard}>
+          <View style={styles.resultCard}>
             <View style={styles.resultHeader}>
               <View style={styles.resultTitleRow}>
-                <Feather name="message-square" size={16} color={Colors.indigo} />
-                <Text style={styles.resultTitle}>Your Script</Text>
+                <Feather name="message-square" size={14} color="#8B5CF6" />
+                <Text style={styles.resultTitle}>YOUR SCRIPT</Text>
               </View>
               {!!result && !isGenerating && (
                 <View style={styles.resultActions}>
                   <Pressable onPress={handleCopy} style={styles.actionBtn}>
-                    <Feather name={copied ? "check" : "copy"} size={16} color={copied ? Colors.emerald : Colors.text3} />
+                    <Feather name={copied ? "check" : "copy"} size={14} color={copied ? "#10B981" : "rgba(255,255,255,0.4)"} />
                   </Pressable>
-                  <Pressable onPress={handleRegenerate} style={styles.actionBtn}>
-                    <Feather name="refresh-cw" size={16} color={Colors.text3} />
+                  <Pressable onPress={() => { setResult(""); handleGenerate(); }} style={styles.actionBtn}>
+                    <Feather name="refresh-cw" size={14} color="rgba(255,255,255,0.4)" />
                   </Pressable>
                 </View>
               )}
             </View>
             <Text style={styles.resultText}>{result || "Thinking..."}</Text>
             {copied && (
-              <Animated.View entering={Platform.OS !== "web" ? FadeIn.duration(200) : undefined} style={styles.copiedBadge}>
-                <Feather name="check" size={12} color={Colors.emerald} />
-                <Text style={styles.copiedText}>Copied to clipboard</Text>
-              </Animated.View>
+              <View style={styles.copiedBadge}>
+                <Feather name="check" size={12} color="#10B981" />
+                <Text style={styles.copiedText}>Copied!</Text>
+              </View>
             )}
-          </Animated.View>
+          </View>
         )}
       </ScrollView>
-    </View>
+    </DarkBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.bg,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
   },
   backBtn: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
     alignItems: "center",
     justifyContent: "center",
   },
   headerTitle: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.text,
-    flex: 1,
-    textAlign: "center",
+    fontSize: 18,
+    fontFamily: "PlusJakartaSans_700Bold",
+    color: "#F0EEFF",
+  },
+  headerSub: {
+    fontSize: 11,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: "rgba(255,255,255,0.3)",
   },
   scrollContent: {
     paddingHorizontal: 20,
   },
-  section: {
-    marginBottom: 20,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.text,
-    marginBottom: 10,
-  },
   textArea: {
-    backgroundColor: Colors.card,
-    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderRadius: 18,
     padding: 14,
+    paddingHorizontal: 16,
     fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: Colors.text,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "#fff",
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: "rgba(255,255,255,0.08)",
     minHeight: 90,
     maxHeight: 150,
+    marginBottom: 16,
+    lineHeight: 22,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    color: "rgba(255,255,255,0.5)",
+    marginBottom: 10,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
   toneRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
+    marginBottom: 16,
   },
   toneChip: {
     flexDirection: "row",
@@ -273,29 +282,31 @@ const styles = StyleSheet.create({
   },
   toneText: {
     fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: "PlusJakartaSans_600SemiBold",
   },
   generateBtn: {
-    backgroundColor: Colors.indigo,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     marginBottom: 20,
+    overflow: "hidden",
   },
   generateText: {
     color: "#fff",
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+    fontFamily: "PlusJakartaSans_700Bold",
   },
   resultCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderRadius: 24,
     padding: 18,
     borderWidth: 1,
-    borderColor: Colors.indigo + "20",
+    borderColor: "rgba(255,255,255,0.10)",
+    borderLeftWidth: 2,
+    borderLeftColor: "rgba(139,92,246,0.4)",
   },
   resultHeader: {
     flexDirection: "row",
@@ -306,12 +317,13 @@ const styles = StyleSheet.create({
   resultTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
   resultTitle: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.indigo,
+    fontSize: 10,
+    fontFamily: "PlusJakartaSans_700Bold",
+    color: "#8B5CF6",
+    letterSpacing: 0.8,
   },
   resultActions: {
     flexDirection: "row",
@@ -324,9 +336,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   resultText: {
-    fontSize: 16,
-    fontFamily: "Inter_500Medium",
-    color: Colors.text,
+    fontSize: 14.5,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "rgba(255,255,255,0.85)",
     lineHeight: 24,
   },
   copiedBadge: {
@@ -336,13 +348,15 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: Colors.emeraldS,
+    backgroundColor: "rgba(16,185,129,0.1)",
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(16,185,129,0.15)",
     alignSelf: "flex-start",
   },
   copiedText: {
     fontSize: 12,
-    fontFamily: "Inter_500Medium",
-    color: Colors.emerald,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    color: "#10B981",
   },
 });

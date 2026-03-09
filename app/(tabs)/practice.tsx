@@ -10,15 +10,16 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import * as Haptics from "expo-haptics";
-import Animated, { FadeInDown } from "react-native-reanimated";
-import Colors from "@/constants/colors";
+
 import { PRACTICE_SCENES } from "@/constants/data";
 import { streamResponse } from "@/lib/stream";
 import { useUser } from "@/lib/user-context";
+import DarkBackground from "@/components/DarkBackground";
+import IconGlass from "@/components/IconGlass";
 
 interface Message {
   id: string;
@@ -51,6 +52,7 @@ export default function PracticeScreen() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [showTyping, setShowTyping] = useState(false);
   const hasCountedRef = useRef(false);
+  const [customPrompt, setCustomPrompt] = useState("");
 
   const handleSelectScene = (scene: typeof PRACTICE_SCENES[0]) => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -115,13 +117,10 @@ export default function PracticeScreen() {
     }
   };
 
-  const handleBack = () => {
-    if (selectedScene) {
-      setSelectedScene(null);
-      setMessages([]);
-    } else {
-      router.back();
-    }
+  const handleEnd = () => {
+    setSelectedScene(null);
+    setMessages([]);
+    setCustomPrompt("");
   };
 
   const webTop = Platform.OS === "web" ? 67 : 0;
@@ -129,60 +128,76 @@ export default function PracticeScreen() {
 
   if (!selectedScene) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top + webTop }]}>
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
-            <Feather name="arrow-left" size={22} color={Colors.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>Practice Mode</Text>
-          <View style={{ width: 40 }} />
-        </View>
-
-        <View style={styles.scenePicker}>
-          <Text style={styles.scenePickerTitle}>Choose a scenario</Text>
-          <Text style={styles.scenePickerSubtitle}>Practice texting in a realistic roleplay</Text>
+      <DarkBackground>
+        <View style={[styles.sceneContent, { paddingTop: insets.top + webTop + 14, paddingBottom: 100 }]}>
+          <View style={styles.titleRow}>
+            <IconGlass name="message-circle" color="#F59E0B" size={40} />
+            <View>
+              <Text style={styles.title}>Practice Mode</Text>
+              <Text style={styles.subtitle}>Rehearse before the real thing</Text>
+            </View>
+          </View>
 
           <View style={styles.sceneList}>
             {PRACTICE_SCENES.map((scene, i) => (
               <Pressable
-                key={i}
+                key={scene.label}
                 onPress={() => handleSelectScene(scene)}
-                style={({ pressed }) => [
-                  styles.sceneCard,
-                  { backgroundColor: scene.bg, borderColor: scene.color + "20", opacity: pressed ? 0.85 : 1 },
-                ]}
+                style={({ pressed }) => [styles.sceneCard, { opacity: pressed ? 0.8 : 1 }]}
               >
-                <View style={[styles.sceneIconWrap, { backgroundColor: scene.color + "15" }]}>
-                  <Feather name={ICON_MAP[scene.icon] || "message-circle"} size={20} color={scene.color} />
+                <IconGlass name={ICON_MAP[scene.icon] || "message-circle"} color={scene.color} size={42} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sceneLabel}>{scene.label}</Text>
+                  <Text style={styles.scenePrompt}>Tap to practice</Text>
                 </View>
-                <View style={styles.sceneInfo}>
-                  <Text style={[styles.sceneLabel, { color: scene.color }]}>{scene.label}</Text>
-                  <Text style={styles.scenePrompt} numberOfLines={1}>
-                    Practice texting {scene.prompt}
-                  </Text>
-                </View>
-                <Feather name="chevron-right" size={18} color={scene.color + "80"} />
+                <Feather name="arrow-right" size={16} color="rgba(255,255,255,0.15)" />
               </Pressable>
             ))}
           </View>
+
+          <TextInput
+            style={styles.customInput}
+            placeholder="Or describe your own..."
+            placeholderTextColor="rgba(255,255,255,0.25)"
+            multiline
+            numberOfLines={2}
+            value={customPrompt}
+            onChangeText={setCustomPrompt}
+          />
+          <Pressable
+            onPress={() => customPrompt.trim() && handleSelectScene({ icon: "message-circle", label: "Custom", prompt: customPrompt.trim(), color: "#F59E0B" })}
+            disabled={!customPrompt.trim()}
+            style={({ pressed }) => [styles.startBtn, { opacity: !customPrompt.trim() ? 0.5 : pressed ? 0.9 : 1 }]}
+          >
+            <LinearGradient
+              colors={["rgba(245,158,11,0.7)", "rgba(234,88,12,0.7)"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <Feather name="message-circle" size={16} color="#fff" />
+            <Text style={styles.startBtnText}>Start Custom</Text>
+          </Pressable>
         </View>
-      </View>
+      </DarkBackground>
     );
   }
 
   const reversedMessages = [...messages].reverse();
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + webTop }]}>
-      <View style={styles.header}>
-        <Pressable onPress={handleBack} style={styles.backBtn}>
-          <Feather name="arrow-left" size={22} color={Colors.text} />
-        </Pressable>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>{selectedScene.label}</Text>
-          <Text style={styles.headerSub}>Practice Mode</Text>
+    <DarkBackground>
+      <View style={{ paddingTop: insets.top + webTop }}>
+        <View style={styles.chatHeader}>
+          <View style={styles.chatHeaderLeft}>
+            <Feather name="message-circle" size={18} color="#F59E0B" />
+            <Text style={styles.chatHeaderTitle}>Practice</Text>
+          </View>
+          <Pressable onPress={handleEnd} style={styles.endBtn}>
+            <Feather name="x" size={12} color="#F43F5E" />
+            <Text style={styles.endBtnText}>End</Text>
+          </Pressable>
         </View>
-        <View style={{ width: 40 }} />
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
@@ -194,9 +209,7 @@ export default function PracticeScreen() {
           ListHeaderComponent={showTyping ? <TypingIndicator /> : null}
           ListEmptyComponent={
             <View style={styles.emptyChat}>
-              <View style={[styles.emptyChatIcon, { backgroundColor: selectedScene.bg }]}>
-                <Feather name="message-circle" size={28} color={selectedScene.color} />
-              </View>
+              <IconGlass name="message-circle" color={selectedScene.color} size={56} />
               <Text style={styles.emptyChatTitle}>Start the conversation</Text>
               <Text style={styles.emptyChatSub}>{"You're texting "}{selectedScene.prompt}</Text>
             </View>
@@ -210,8 +223,8 @@ export default function PracticeScreen() {
           <TextInput
             ref={inputRef}
             style={styles.input}
-            placeholder="Type your message..."
-            placeholderTextColor={Colors.text4}
+            placeholder="Type your response..."
+            placeholderTextColor="rgba(255,255,255,0.25)"
             value={inputText}
             onChangeText={setInputText}
             multiline
@@ -226,7 +239,7 @@ export default function PracticeScreen() {
             disabled={isStreaming || !inputText.trim()}
             style={[
               styles.sendBtn,
-              { backgroundColor: inputText.trim() && !isStreaming ? Colors.indigo : Colors.border },
+              { backgroundColor: inputText.trim() && !isStreaming ? "rgba(139,92,246,0.6)" : "rgba(255,255,255,0.06)" },
             ]}
           >
             {isStreaming ? (
@@ -237,7 +250,7 @@ export default function PracticeScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </View>
+    </DarkBackground>
   );
 }
 
@@ -246,9 +259,7 @@ function MessageBubble({ message }: { message: Message }) {
   return (
     <View style={[styles.bubbleRow, isUser ? styles.bubbleRowUser : styles.bubbleRowAssistant]}>
       <View style={[styles.bubble, isUser ? styles.bubbleUser : styles.bubbleAssistant]}>
-        <Text style={[styles.bubbleText, isUser ? styles.bubbleTextUser : styles.bubbleTextAssistant]}>
-          {message.content}
-        </Text>
+        <Text style={styles.bubbleText}>{message.content}</Text>
       </View>
     </View>
   );
@@ -265,112 +276,126 @@ function TypingIndicator() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.bg,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    backgroundColor: Colors.card,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerCenter: {
-    alignItems: "center",
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.text,
-  },
-  headerSub: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    color: Colors.text3,
-    marginTop: 1,
-  },
-  scenePicker: {
+  sceneContent: {
     flex: 1,
     paddingHorizontal: 20,
-    paddingTop: 20,
   },
-  scenePickerTitle: {
-    fontSize: 22,
-    fontFamily: "Inter_700Bold",
-    color: Colors.text,
-    letterSpacing: -0.3,
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 14,
   },
-  scenePickerSubtitle: {
-    fontSize: 14,
-    fontFamily: "Inter_500Medium",
-    color: Colors.text3,
-    marginTop: 4,
-    marginBottom: 20,
+  title: {
+    fontSize: 18,
+    fontFamily: "PlusJakartaSans_700Bold",
+    color: "#F0EEFF",
+  },
+  subtitle: {
+    fontSize: 11,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "rgba(255,255,255,0.3)",
   },
   sceneList: {
-    gap: 10,
+    gap: 8,
   },
   sceneCard: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 16,
-    borderRadius: 16,
+    gap: 12,
+    padding: 13,
+    paddingHorizontal: 16,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderRadius: 24,
     borderWidth: 1,
-    gap: 14,
-  },
-  sceneIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sceneInfo: {
-    flex: 1,
+    borderColor: "rgba(255,255,255,0.10)",
   },
   sceneLabel: {
     fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    color: "rgba(255,255,255,0.85)",
   },
   scenePrompt: {
     fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    color: Colors.text3,
-    marginTop: 2,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "rgba(255,255,255,0.3)",
+  },
+  customInput: {
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderRadius: 18,
+    padding: 14,
+    paddingHorizontal: 16,
+    fontSize: 14,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "#fff",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    marginTop: 14,
+    marginBottom: 10,
+    minHeight: 50,
+  },
+  startBtn: {
+    borderRadius: 16,
+    paddingVertical: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    overflow: "hidden",
+  },
+  startBtnText: {
+    color: "#fff",
+    fontSize: 15,
+    fontFamily: "PlusJakartaSans_700Bold",
+  },
+  chatHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  chatHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  chatHeaderTitle: {
+    fontSize: 18,
+    fontFamily: "PlusJakartaSans_700Bold",
+    color: "#F0EEFF",
+  },
+  endBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: "rgba(244,63,94,0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(244,63,94,0.15)",
+  },
+  endBtnText: {
+    fontSize: 12,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    color: "#F43F5E",
   },
   emptyChat: {
     alignItems: "center",
     justifyContent: "center",
     padding: 40,
-  },
-  emptyChatIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 14,
+    gap: 12,
   },
   emptyChatTitle: {
     fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.text,
-    marginBottom: 4,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    color: "#F0EEFF",
   },
   emptyChatSub: {
     fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    color: Colors.text3,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "rgba(255,255,255,0.3)",
     textAlign: "center",
   },
   bubbleRow: {
@@ -384,36 +409,33 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   bubble: {
-    maxWidth: "78%",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 18,
+    maxWidth: "80%",
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    borderRadius: 20,
   },
   bubbleUser: {
-    backgroundColor: Colors.indigo,
-    borderBottomRightRadius: 4,
+    backgroundColor: "rgba(139,92,246,0.5)",
+    borderBottomRightRadius: 6,
+    borderWidth: 1,
+    borderColor: "rgba(139,92,246,0.3)",
   },
   bubbleAssistant: {
-    backgroundColor: Colors.card,
-    borderBottomLeftRadius: 4,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderBottomLeftRadius: 6,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: "rgba(255,255,255,0.08)",
   },
   bubbleText: {
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 21,
-  },
-  bubbleTextUser: {
+    fontSize: 14,
+    fontFamily: "PlusJakartaSans_400Regular",
     color: "#fff",
-  },
-  bubbleTextAssistant: {
-    color: Colors.text,
+    lineHeight: 21,
   },
   typingDots: {
     fontSize: 20,
-    color: Colors.text3,
-    fontFamily: "Inter_700Bold",
+    color: "rgba(255,255,255,0.4)",
+    fontFamily: "PlusJakartaSans_700Bold",
     letterSpacing: 2,
   },
   inputBar: {
@@ -421,28 +443,27 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     paddingHorizontal: 16,
     paddingTop: 10,
-    gap: 10,
-    backgroundColor: Colors.card,
+    gap: 8,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderTopColor: "rgba(255,255,255,0.05)",
   },
   input: {
     flex: 1,
-    backgroundColor: Colors.bg,
-    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderRadius: 14,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
-    color: Colors.text,
+    paddingVertical: 12,
+    fontSize: 14,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "#fff",
     maxHeight: 100,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: "rgba(255,255,255,0.08)",
   },
   sendBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 46,
+    height: 46,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },

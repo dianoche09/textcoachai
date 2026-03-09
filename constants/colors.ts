@@ -1,33 +1,42 @@
 const Colors = {
-  indigo: "#6366F1",
-  indigoD: "#4338CA",
-  indigoS: "#EEF2FF",
-  indigoG: "rgba(99,102,241,0.12)",
+  bg1: "#0F0A1A",
+  bg2: "#1A1035",
+  bg3: "#0D1B2A",
 
-  emerald: "#10B981",
-  emeraldD: "#059669",
-  emeraldS: "#ECFDF5",
+  glass: "rgba(255,255,255,0.06)",
+  glassBorder: "rgba(255,255,255,0.10)",
+  glassHover: "rgba(255,255,255,0.08)",
+  glassShadow: "rgba(0,0,0,0.2)",
+
+  text: "#F0EEFF",
+  text2: "rgba(255,255,255,0.7)",
+  text3: "rgba(255,255,255,0.4)",
+  text4: "rgba(255,255,255,0.2)",
+  textPlaceholder: "rgba(255,255,255,0.25)",
+
+  purple: "#8B5CF6",
+  purpleLight: "#A78BFA",
+  purpleSoft: "#C4B5FD",
+  purpleGlow: "rgba(139,92,246,0.15)",
+
+  indigo: "#6366F1",
+  indigoLight: "#818CF8",
+
+  cyan: "#06B6D4",
+  cyanGlow: "rgba(6,182,212,0.1)",
 
   rose: "#F43F5E",
-  roseS: "#FFF1F2",
-
   amber: "#F59E0B",
-  amberS: "#FFFBEB",
-
+  emerald: "#10B981",
   sky: "#0EA5E9",
-  skyS: "#F0F9FF",
+  red: "#EF4444",
 
-  violet: "#8B5CF6",
-  violetS: "#F5F3FF",
+  tabBg: "rgba(20,16,36,0.85)",
+  tabActive: "rgba(139,92,246,0.15)",
+  inputBg: "rgba(255,255,255,0.04)",
+  inputBorder: "rgba(255,255,255,0.08)",
 
-  bg: "#F6F4FB",
-  card: "#FFFFFF",
-  text: "#1E1B4B",
-  text2: "#475569",
-  text3: "#94A3B8",
-  text4: "#CBD5E1",
-  border: "#E8E5F0",
-  borderStrong: "#D4D0E0",
+  xpBarBg: "rgba(255,255,255,0.06)",
 };
 
 export default Colors;

@@ -10,13 +10,14 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import Animated, { FadeInDown } from "react-native-reanimated";
-import Colors from "@/constants/colors";
+
 import { streamResponse } from "@/lib/stream";
 import { useUser } from "@/lib/user-context";
+import DarkBackground from "@/components/DarkBackground";
+import IconGlass from "@/components/IconGlass";
 
 export default function AnalyzeScreen() {
   const insets = useSafeAreaInsets();
@@ -47,32 +48,26 @@ export default function AnalyzeScreen() {
   };
 
   const webTop = Platform.OS === "web" ? 67 : 0;
-  const webBottom = Platform.OS === "web" ? 34 : 0;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + webTop }]}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Feather name="arrow-left" size={22} color={Colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Analyze Text</Text>
-        <View style={{ width: 40 }} />
-      </View>
-
+    <DarkBackground>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 + webBottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + webTop + 14, paddingBottom: 100 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.promptCard}>
-          <Feather name="search" size={20} color={Colors.sky} />
-          <Text style={styles.promptText}>{"Paste a text message or conversation to decode what's really going on."}</Text>
+        <View style={styles.titleRow}>
+          <IconGlass name="clipboard" color="#0EA5E9" size={40} />
+          <View>
+            <Text style={styles.title}>Analyze a Text</Text>
+            <Text style={styles.subtitle}>{"Paste a conversation. I'll read between the lines."}</Text>
+          </View>
         </View>
 
         <TextInput
           style={styles.textArea}
-          placeholder='Paste the text here...\n\ne.g., "Hey, I think we should talk sometime. No rush though."'
-          placeholderTextColor={Colors.text4}
+          placeholder={"Paste the conversation...\n\nMe: Hey how was your weekend?\nThem: good"}
+          placeholderTextColor="rgba(255,255,255,0.25)"
           multiline
           value={text}
           onChangeText={setText}
@@ -84,127 +79,114 @@ export default function AnalyzeScreen() {
           disabled={isAnalyzing || !text.trim()}
           style={({ pressed }) => [
             styles.analyzeBtn,
-            { opacity: (isAnalyzing || !text.trim()) ? 0.6 : pressed ? 0.9 : 1 },
+            { opacity: (isAnalyzing || !text.trim()) ? 0.5 : pressed ? 0.9 : 1 },
           ]}
         >
+          <LinearGradient
+            colors={["rgba(14,165,233,0.7)", "rgba(6,182,212,0.7)"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           {isAnalyzing ? (
             <ActivityIndicator color="#fff" size="small" />
           ) : (
             <>
-              <Feather name="zap" size={18} color="#fff" />
+              <Feather name="clipboard" size={16} color="#fff" />
               <Text style={styles.analyzeBtnText}>Analyze</Text>
             </>
           )}
         </Pressable>
 
         {(!!result || isAnalyzing) && (
-          <Animated.View entering={Platform.OS !== "web" ? FadeInDown.duration(300) : undefined} style={styles.resultCard}>
+          <View style={styles.resultCard}>
             <View style={styles.resultHeader}>
-              <Feather name="file-text" size={16} color={Colors.sky} />
-              <Text style={styles.resultTitle}>Analysis</Text>
+              <Feather name="file-text" size={14} color="#0EA5E9" />
+              <Text style={styles.resultTitle}>ANALYSIS</Text>
             </View>
             <Text style={styles.resultText}>{result || "Analyzing..."}</Text>
-          </Animated.View>
+          </View>
         )}
       </ScrollView>
-    </View>
+    </DarkBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.bg,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.text,
-  },
   scrollContent: {
     paddingHorizontal: 20,
   },
-  promptCard: {
+  titleRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: Colors.skyS,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.sky + "20",
+    marginBottom: 14,
   },
-  promptText: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-    color: Colors.sky,
-    lineHeight: 18,
+  title: {
+    fontSize: 18,
+    fontFamily: "PlusJakartaSans_700Bold",
+    color: "#F0EEFF",
+  },
+  subtitle: {
+    fontSize: 11,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "rgba(255,255,255,0.3)",
   },
   textArea: {
-    backgroundColor: Colors.card,
-    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderRadius: 18,
     padding: 14,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: Colors.text,
+    paddingHorizontal: 16,
+    fontSize: 13,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "#fff",
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: "rgba(255,255,255,0.08)",
     minHeight: 140,
     maxHeight: 200,
     marginBottom: 16,
+    lineHeight: 20,
   },
   analyzeBtn: {
-    backgroundColor: Colors.sky,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     marginBottom: 20,
+    overflow: "hidden",
   },
   analyzeBtnText: {
     color: "#fff",
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+    fontFamily: "PlusJakartaSans_700Bold",
   },
   resultCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderRadius: 24,
     padding: 18,
     borderWidth: 1,
-    borderColor: Colors.sky + "20",
+    borderColor: "rgba(255,255,255,0.10)",
+    borderLeftWidth: 2,
+    borderLeftColor: "rgba(14,165,233,0.4)",
   },
   resultHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
     marginBottom: 12,
   },
   resultTitle: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.sky,
+    fontSize: 10,
+    fontFamily: "PlusJakartaSans_700Bold",
+    color: "#0EA5E9",
+    letterSpacing: 0.8,
   },
   resultText: {
     fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: Colors.text,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "rgba(255,255,255,0.7)",
     lineHeight: 22,
   },
 });

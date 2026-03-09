@@ -7,32 +7,51 @@ AI-powered text messaging coach that helps users craft, analyze, and practice di
 - **Frontend**: Expo React Native with file-based routing (Expo Router)
 - **Backend**: Express server with OpenAI API integration (via Replit AI Integrations)
 - **State**: AsyncStorage for local persistence (XP, badges, progress)
-- **AI**: OpenAI GPT-5.1 via streaming SSE endpoints
+- **AI**: OpenAI GPT via streaming SSE endpoints
+- **Design**: Dark glassmorphism theme with glass-effect cards, gradient text, floating orbs
+
+## Design System
+
+- **Theme**: Dark purple/navy background (`#0F0A1A → #1A1035 → #0D1B2A`)
+- **Font**: Plus Jakarta Sans (400/500/600/700/800 weights)
+- **Glass Cards**: Semi-transparent (`rgba(255,255,255,0.06)`) with subtle borders
+- **Gradients**: Purple-to-cyan (`#8B5CF6 → #06B6D4`) for XP bars and accents
+- **Tab Bar**: Custom glassmorphic bottom tab bar with blur
+- **Orbs**: Floating radial gradient decorations on backgrounds
 
 ## Screens
 
-- `/` - Home: Situation picker grid (6 preset situations + custom)
-- `/coach` - Script generation with tone selection and copy-to-clipboard
-- `/analyze` - Text analysis with AI-powered insights
-- `/practice` - Roleplay practice with AI (inverted FlatList chat)
-- `/profile` - User stats, XP/level, daily challenges, badges
+- `/onboarding` - 4-slide intro (swipe through, stored in AsyncStorage)
+- `/(tabs)/` - Tab-based navigation (Home, Analyze, Practice, Profile)
+- `/(tabs)/index` - Home: Expandable situation cards with example prompts
+- `/(tabs)/analyze` - Text analysis with AI-powered insights
+- `/(tabs)/practice` - Roleplay practice with AI (inverted FlatList chat)
+- `/(tabs)/profile` - User stats, XP/level, daily challenges, badges
+- `/coach` - Script generation with tone selection (pushed from Home)
 
 ## Key Files
 
-- `app/` - All screen files (index, coach, analyze, practice, profile)
-- `constants/colors.ts` - Theme colors (indigo/rose/emerald palette)
-- `constants/data.ts` - Situations, tones, practice scenes, challenges, badges
+- `app/(tabs)/` - Tab screen files (index, analyze, practice, profile)
+- `app/(tabs)/_layout.tsx` - Custom glassmorphic tab bar
+- `app/coach.tsx` - Coach detail screen (stack-pushed from home)
+- `app/onboarding.tsx` - Intro/onboarding slides
+- `app/_layout.tsx` - Root layout with Plus Jakarta Sans font
+- `components/DarkBackground.tsx` - Dark gradient background with floating orbs
+- `components/GlassCard.tsx` - Reusable glass-effect card component
+- `components/IconGlass.tsx` - Glass-style icon component
+- `constants/colors.ts` - Dark theme colors
+- `constants/data.ts` - Situations (with examples), tones, scenes, challenges, badges
 - `lib/store.ts` - AsyncStorage persistence and XP/level logic
 - `lib/stream.ts` - SSE streaming helper for AI endpoints
 - `lib/user-context.tsx` - React context for user data across screens
 - `lib/query-client.ts` - API URL and React Query config
-- `server/routes.ts` - Express API routes (/api/coach, /api/analyze, /api/practice)
+- `server/routes.ts` - Express API routes (rate-limited)
 
 ## API Endpoints
 
-- `POST /api/coach` - Generate text scripts (streaming SSE)
-- `POST /api/analyze` - Analyze text messages (streaming SSE)
-- `POST /api/practice` - Practice roleplay chat (streaming SSE)
+- `POST /api/coach` - Generate text scripts (streaming SSE, rate-limited)
+- `POST /api/analyze` - Analyze text messages (streaming SSE, rate-limited)
+- `POST /api/practice` - Practice roleplay chat (streaming SSE, rate-limited)
 
 ## Gamification
 
