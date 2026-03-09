@@ -17,6 +17,7 @@ import * as Haptics from "expo-haptics";
 
 import { PRACTICE_SCENES } from "@/constants/data";
 import { streamResponse } from "@/lib/stream";
+import { tryParseJSON } from "@/lib/ai";
 import { useUser, DAILY_LIMITS } from "@/lib/user-context";
 import DarkBackground from "@/components/DarkBackground";
 import IconGlass from "@/components/IconGlass";
@@ -55,12 +56,19 @@ export default function PracticeScreen() {
   const [showTyping, setShowTyping] = useState(false);
   const hasCountedRef = useRef(false);
   const [customPrompt, setCustomPrompt] = useState("");
+  const [feedback, setFeedback] = useState<{
+    overall: string;
+    strengths: string[];
+    improvements: string[];
+    score: number;
+  } | null>(null);
 
   const handleSelectScene = (scene: typeof PRACTICE_SCENES[0]) => {
     if (!consumeDailyUse("practice")) return;
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedScene(scene);
     setMessages([]);
+    setFeedback(null);
     hasCountedRef.current = false;
   };
 
@@ -79,6 +87,7 @@ export default function PracticeScreen() {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     let assistantAdded = false;
+    let streamingMsgId = generateId();
 
     try {
       const chatHistory = [
@@ -86,23 +95,38 @@ export default function PracticeScreen() {
         { role: "user", content: text },
       ];
 
-      await streamResponse(
+      const fullContent = await streamResponse(
         "practice",
         { scenario: selectedScene.prompt, messages: chatHistory },
-        (fullContent) => {
+        (content) => {
           if (!assistantAdded) {
             setShowTyping(false);
-            setMessages((prev) => [...prev, { id: generateId(), role: "assistant", content: fullContent }]);
+            setMessages((prev) => [...prev, { id: streamingMsgId, role: "assistant", content }]);
             assistantAdded = true;
           } else {
             setMessages((prev) => {
               const updated = [...prev];
-              updated[updated.length - 1] = { ...updated[updated.length - 1], content: fullContent };
+              const lastIdx = updated.length - 1;
+              if (updated[lastIdx]?.id === streamingMsgId) {
+                updated[lastIdx] = { ...updated[lastIdx], content };
+              }
               return updated;
             });
           }
         },
       );
+
+      const parsed = tryParseJSON<{ feedback: boolean; overall: string; strengths: string[]; improvements: string[]; score: number }>(fullContent);
+      if (parsed?.feedback === true) {
+        setMessages((prev) => prev.filter((m) => m.id !== streamingMsgId));
+        setFeedback({
+          overall: parsed.overall,
+          strengths: parsed.strengths || [],
+          improvements: parsed.improvements || [],
+          score: parsed.score || 70,
+        });
+        if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
 
       if (!hasCountedRef.current) {
         incrementPractices();
@@ -112,7 +136,7 @@ export default function PracticeScreen() {
       setShowTyping(false);
       setMessages((prev) => [
         ...prev,
-        { id: generateId(), role: "assistant", content: "Sorry, something went wrong. Try again." },
+        { id: generateId(), role: "assistant", content: "AI unavailable — please try again." },
       ]);
     } finally {
       setIsStreaming(false);
@@ -123,6 +147,7 @@ export default function PracticeScreen() {
   const handleEnd = () => {
     setSelectedScene(null);
     setMessages([]);
+    setFeedback(null);
     setCustomPrompt("");
   };
 
@@ -234,6 +259,45 @@ export default function PracticeScreen() {
           contentContainerStyle={messages.length === 0 ? { flex: 1, justifyContent: "center" } : { paddingVertical: 12 }}
         />
 
+        {feedback && (
+          <View style={styles.feedbackCard}>
+            <LinearGradient
+              colors={["rgba(139,92,246,0.12)", "rgba(6,182,212,0.06)"]}
+              style={StyleSheet.absoluteFill}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            />
+            <View style={styles.feedbackHeader}>
+              <View style={styles.feedbackScoreBadge}>
+                <Text style={styles.feedbackScoreNum}>{feedback.score}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.feedbackTitle}>Session Complete</Text>
+                <Text style={styles.feedbackOverall}>{feedback.overall}</Text>
+              </View>
+            </View>
+            {feedback.strengths.length > 0 && (
+              <View style={styles.feedbackRow}>
+                <Feather name="check-circle" size={12} color="#34D399" />
+                <Text style={[styles.feedbackLabel, { color: "#34D399" }]}>
+                  {feedback.strengths.join(" · ")}
+                </Text>
+              </View>
+            )}
+            {feedback.improvements.length > 0 && (
+              <View style={styles.feedbackRow}>
+                <Feather name="arrow-up-circle" size={12} color="#FBBF24" />
+                <Text style={[styles.feedbackLabel, { color: "#FBBF24" }]}>
+                  {feedback.improvements.join(" · ")}
+                </Text>
+              </View>
+            )}
+            <Pressable onPress={handleEnd} style={styles.feedbackEndBtn}>
+              <Text style={styles.feedbackEndText}>New Session</Text>
+            </Pressable>
+          </View>
+        )}
+
         <View style={[styles.inputBar, { paddingBottom: insets.bottom + webBottom || 12 }]}>
           <TextInput
             ref={inputRef}
@@ -244,17 +308,17 @@ export default function PracticeScreen() {
             onChangeText={setInputText}
             multiline
             blurOnSubmit={false}
-            editable={!isStreaming}
+            editable={!isStreaming && !feedback}
           />
           <Pressable
             onPress={() => {
               handleSend();
               inputRef.current?.focus();
             }}
-            disabled={isStreaming || !inputText.trim()}
+            disabled={isStreaming || !inputText.trim() || !!feedback}
             style={[
               styles.sendBtn,
-              { backgroundColor: inputText.trim() && !isStreaming ? "rgba(139,92,246,0.6)" : "rgba(255,255,255,0.06)" },
+              { backgroundColor: inputText.trim() && !isStreaming && !feedback ? "rgba(139,92,246,0.6)" : "rgba(255,255,255,0.06)" },
             ]}
           >
             {isStreaming ? (
@@ -487,5 +551,74 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+  },
+  feedbackCard: {
+    marginHorizontal: 12,
+    marginBottom: 8,
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "rgba(139,92,246,0.2)",
+    overflow: "hidden",
+    gap: 8,
+  },
+  feedbackHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  feedbackScoreBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(139,92,246,0.25)",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(139,92,246,0.3)",
+  },
+  feedbackScoreNum: {
+    fontSize: 16,
+    fontFamily: "PlusJakartaSans_800ExtraBold",
+    color: "#A78BFA",
+  },
+  feedbackTitle: {
+    fontSize: 12,
+    fontFamily: "PlusJakartaSans_700Bold",
+    color: "#A78BFA",
+    letterSpacing: 0.3,
+    marginBottom: 3,
+  },
+  feedbackOverall: {
+    fontSize: 12,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "rgba(255,255,255,0.6)",
+    lineHeight: 17,
+  },
+  feedbackRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+  },
+  feedbackLabel: {
+    flex: 1,
+    fontSize: 11.5,
+    fontFamily: "PlusJakartaSans_400Regular",
+    lineHeight: 16,
+  },
+  feedbackEndBtn: {
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: "rgba(139,92,246,0.2)",
+    borderWidth: 1,
+    borderColor: "rgba(139,92,246,0.3)",
+    marginTop: 4,
+  },
+  feedbackEndText: {
+    fontSize: 12,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    color: "#A78BFA",
   },
 });

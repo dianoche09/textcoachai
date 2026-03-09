@@ -8,8 +8,9 @@ const openai = new OpenAI({
 });
 
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-const RATE_LIMIT = 20;
+const RATE_LIMIT = 30;
 const RATE_WINDOW = 60000;
+const MODEL = "gpt-4o-mini";
 
 function rateLimit(req: Request, res: Response, next: NextFunction) {
   const ip = req.ip || req.socket.remoteAddress || "unknown";
@@ -46,30 +47,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const toneInstruction = tone ? `Write in a ${tone} tone.` : "Write in a confident, natural tone.";
 
       const stream = await openai.chat.completions.create({
-        model: "gpt-5.1",
+        model: MODEL,
         messages: [
           {
             role: "system",
-            content: `You are TextCoach, an expert communication coach. You help people craft the perfect text messages for tricky situations. ${toneInstruction}
+            content: `You are TextCoach, an expert AI texting coach. Given a social situation, generate 4 response scripts in genuinely different tones. Return ONLY valid JSON (no markdown, no backticks): {"scripts":[{"tone":"confident","text":"the actual message to send","why":"1-2 sentence psychology explanation"},{"tone":"empathetic","text":"...","why":"..."},{"tone":"witty","text":"...","why":"..."},{"tone":"assertive","text":"...","why":"..."}]}
 
-Your job:
-1. Generate a ready-to-send text message for the given situation
-2. Keep it natural, authentic, and human
-3. Match the appropriate tone for the situation
-4. Keep messages concise (1-3 sentences typically)
-5. If context is provided, incorporate it naturally
-
-Format your response as just the text message itself - no quotes, no explanation, no preamble. Just the message they can copy and send.`,
+Rules:
+- Each script must be a complete, ready-to-send text message (not a template)
+- Tone must be reflected in word choice, not just stated
+- "why" explains the psychology behind why this approach works
+- Keep each text message 1-3 sentences, natural and human
+- Never use placeholder text like [name] or [situation]`,
           },
           {
             role: "user",
             content: context
-              ? `Situation: ${situation}\nAdditional context: ${context}`
-              : `Situation: ${situation}`,
+              ? `Situation: ${situation}\nAdditional context: ${context}\nPreferred tone: ${tone || "any"}`
+              : `Situation: ${situation}\nPreferred tone: ${tone || "any"}`,
           },
         ],
         stream: true,
-        max_completion_tokens: 500,
+        max_completion_tokens: 800,
       });
 
       for await (const chunk of stream) {
@@ -106,23 +105,21 @@ Format your response as just the text message itself - no quotes, no explanation
       res.flushHeaders();
 
       const stream = await openai.chat.completions.create({
-        model: "gpt-5.1",
+        model: MODEL,
         messages: [
           {
             role: "system",
-            content: `You are TextCoach, an expert communication analyst. Analyze the given text message or conversation and provide insights.
+            content: `You are TextCoach's conversation analyzer. Analyze the pasted text conversation and return ONLY valid JSON (no markdown, no backticks): {"vibe":"one sentence about overall emotional vibe","tone":"analysis of communication style and energy","red_flags":["max 3 concerning patterns, empty array if none"],"green_flags":["max 3 positive signals, empty array if none"],"subtext":"what's really being communicated between the lines","power":"who has the upper hand and why","next_move":"specific actionable advice for what to do next","score":75,"replies":[{"label":"Safe","text":"a measured response that maintains the relationship"},{"label":"Bold","text":"a more direct assertive response"}]}
 
-Your analysis should cover:
-1. **Tone Reading** - What emotional tone does this message convey?
-2. **Hidden Meaning** - What might the sender really be saying between the lines?
-3. **Red/Green Flags** - Any concerning or positive patterns?
-4. **Suggested Response** - A ready-to-send reply if appropriate
-
-Keep your analysis concise, insightful, and actionable. Use a warm, coaching tone. Format with markdown-style headers using **bold** for section titles.`,
+Rules:
+- score is 0-100 representing how healthy/positive this conversation is
+- Be direct and insightful, not generic
+- red_flags and green_flags must be arrays (can be empty)
+- replies must contain exactly 2 objects`,
           },
           {
             role: "user",
-            content: `Analyze this text: "${text}"`,
+            content: `Analyze this conversation: "${text}"`,
           },
         ],
         stream: true,
@@ -162,7 +159,15 @@ Keep your analysis concise, insightful, and actionable. Use a warm, coaching ton
       res.setHeader("X-Accel-Buffering", "no");
       res.flushHeaders();
 
-      const systemPrompt = `You are roleplaying as ${scenario}. Stay in character throughout the conversation. Respond naturally and realistically as this person would in a text message conversation. Keep responses to 1-3 sentences, like real texting. Be authentic - sometimes be difficult, sometimes be understanding, depending on what fits the character. Never break character or acknowledge you're an AI.`;
+      const systemPrompt = `You are playing a character in a text conversation practice. You are: ${scenario}.
+
+Rules:
+- Stay fully in character at all times
+- Respond with 1-3 sentences only, like real texting
+- Be realistic and somewhat challenging — this is practice
+- Never break character or acknowledge you're an AI
+- After 5-6 total exchanges (user messages), instead of a normal reply, respond with ONLY this JSON (no other text): {"feedback":true,"overall":"2-3 sentence honest assessment of how they handled the conversation","strengths":["2-3 specific things they did well"],"improvements":["2-3 specific areas to improve"],"score":75}
+- The score in feedback is 0-100 based on communication effectiveness`;
 
       const formattedMessages = [
         { role: "system" as const, content: systemPrompt },
@@ -173,10 +178,10 @@ Keep your analysis concise, insightful, and actionable. Use a warm, coaching ton
       ];
 
       const stream = await openai.chat.completions.create({
-        model: "gpt-5.1",
+        model: MODEL,
         messages: formattedMessages,
         stream: true,
-        max_completion_tokens: 300,
+        max_completion_tokens: 400,
       });
 
       for await (const chunk of stream) {
@@ -196,6 +201,32 @@ Keep your analysis concise, insightful, and actionable. Use a warm, coaching ton
         res.write(`data: ${JSON.stringify({ error: "Failed to respond" })}\n\n`);
         res.end();
       }
+    }
+  });
+
+  app.post("/api/ai", rateLimit, async (req, res) => {
+    try {
+      const { system, user } = req.body;
+
+      if (!system || !user) {
+        return res.status(400).json({ error: "system and user are required" });
+      }
+
+      const completion = await openai.chat.completions.create({
+        model: MODEL,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        max_completion_tokens: 1024,
+        temperature: 0.8,
+      } as any);
+
+      const result = completion.choices[0]?.message?.content || "";
+      res.json({ result });
+    } catch (error) {
+      console.error("AI error:", error);
+      res.status(500).json({ error: "Failed to get AI response" });
     }
   });
 

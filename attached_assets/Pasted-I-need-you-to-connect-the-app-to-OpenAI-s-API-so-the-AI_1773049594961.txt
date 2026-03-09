@@ -1,0 +1,51 @@
+I need you to connect the app to OpenAI's API so the AI features actually work with real responses instead of fallbacks.
+
+## Step 1: Backend API Route
+
+Create a server-side API route at `/api/ai` that proxies requests to OpenAI. This keeps the API key secure.
+
+The route should:
+- Accept POST requests with JSON body: { "system": "system prompt", "user": "user message" }
+- Read the OPENAI_API_KEY from environment variables (it's already in Replit Secrets)
+- Call OpenAI's API: POST https://api.openai.com/v1/chat/completions
+- Use model: "gpt-4o-mini"
+- Set max_tokens: 1024, temperature: 0.8
+- Return the assistant's response as: { "result": "response text" }
+- On error return: { "error": "error message" } with status 500
+- Add a simple rate limit: max 30 requests per minute total
+
+## Step 2: Frontend Integration
+
+Create or update a utility function called `callAI(systemPrompt, userMessage)` that:
+1. POSTs to `/api/ai` with `{ system: systemPrompt, user: userMessage }`
+2. Returns the result string on success, or null on failure
+3. Has a 15-second timeout
+
+Then connect it to all 3 AI screens:
+
+### Coach Screen
+When the user taps "Coach Me", call:
+- system: `You are TextCoach, an expert AI texting coach. Given a social situation, generate 4 response scripts in genuinely different tones. Return ONLY valid JSON (no markdown, no backticks): {"scripts":[{"tone":"confident","text":"the actual message to send","why":"1-2 sentence psychology explanation"},{"tone":"empathetic","text":"...","why":"..."},{"tone":"witty","text":"...","why":"..."},{"tone":"assertive","text":"...","why":"..."}]} Rules: Each script must be genuinely different in APPROACH not just word swaps. Keep scripts natural and conversational. Match the formality level to the situation.`
+- user: The situation description text + any extra context
+- Parse the JSON response and display the 4 script cards
+- If the API fails or returns invalid JSON, show the existing fallback scripts
+
+### Analyze Screen  
+When the user taps "Analyze", call:
+- system: `You are TextCoach's conversation analyzer. Analyze the pasted text conversation and return ONLY valid JSON: {"vibe":"one sentence about overall vibe","tone":"analysis of communication style","red_flags":["max 3 concerning patterns"],"green_flags":["max 3 positive signals"],"subtext":"what's being communicated between the lines","power":"who has the upper hand and why","next_move":"specific actionable advice","score":75,"replies":[{"label":"Safe","text":"a measured response"},{"label":"Bold","text":"a more assertive response"}]} Be insightful not generic. Score 0-100.`
+- user: The pasted conversation text
+- Parse and display results
+- If API fails, show existing fallback results
+
+### Practice Screen
+When a practice session starts, call with:
+- system: `You are playing a character in a conversation practice. You are: [scenario description]. Rules: Stay fully in character. Respond with 1-3 sentences only. Be realistic and somewhat challenging. After 5-6 total exchanges, instead of a normal reply respond with ONLY this JSON: {"feedback":true,"overall":"2-3 sentence assessment","strengths":["2-3 things done well"],"improvements":["2-3 areas to improve"],"score":75}`
+- user: First call sends "Start the conversation with your opening line." Subsequent calls send the full conversation history.
+- For each AI response, check if it's JSON with feedback:true (end session) or regular text (continue chat)
+- If API fails, show an error message "AI is unavailable, please try again"
+
+## Important Notes
+- Keep all existing fallback responses as backup when API fails
+- Show the LoadDots loading animation during all API calls  
+- The OPENAI_API_KEY is already set in Replit Secrets - do not hardcode it
+- Make sure the API key is NEVER exposed to the frontend/client

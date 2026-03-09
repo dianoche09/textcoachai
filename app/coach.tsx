@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -16,7 +16,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 
 import { TONES } from "@/constants/data";
-import { streamResponse } from "@/lib/stream";
+import { callAI, tryParseJSON } from "@/lib/ai";
 import { useUser, DAILY_LIMITS } from "@/lib/user-context";
 import DarkBackground from "@/components/DarkBackground";
 import IconGlass from "@/components/IconGlass";
@@ -28,6 +28,51 @@ const TONE_ICONS: Record<string, keyof typeof Feather.glyphMap> = {
   star: "star",
   "trending-up": "trending-up",
 };
+
+interface ScriptCard {
+  tone: string;
+  text: string;
+  why: string;
+}
+
+const TONE_COLORS: Record<string, string> = {
+  confident: "#A78BFA",
+  empathetic: "#F472B6",
+  witty: "#FBBF24",
+  assertive: "#34D399",
+};
+
+const FALLBACK_SCRIPTS: ScriptCard[] = [
+  {
+    tone: "confident",
+    text: "Hey, I've been thinking about what happened. I'd like to talk when you have a moment.",
+    why: "Direct and self-assured. Shows you've processed your feelings and are ready for a mature conversation.",
+  },
+  {
+    tone: "empathetic",
+    text: "I imagine things have been hard lately. I'm here if you want to talk through it together.",
+    why: "Centers their experience. Creates psychological safety that makes them more likely to open up.",
+  },
+  {
+    tone: "witty",
+    text: "So... apparently we're both too stubborn to text first. I'll be the bigger person. Hi 👋",
+    why: "Breaks tension with light humor. Acknowledges the situation without making it heavy.",
+  },
+  {
+    tone: "assertive",
+    text: "I need us to address what happened. Can we find time to talk this week?",
+    why: "Sets clear expectations. Shows you value resolution over avoidance, which builds respect.",
+  },
+];
+
+const COACH_SYSTEM = `You are TextCoach, an expert AI texting coach. Given a social situation, generate 4 response scripts in genuinely different tones. Return ONLY valid JSON (no markdown, no backticks): {"scripts":[{"tone":"confident","text":"the actual message to send","why":"1-2 sentence psychology explanation"},{"tone":"empathetic","text":"...","why":"..."},{"tone":"witty","text":"...","why":"..."},{"tone":"assertive","text":"...","why":"..."}]}
+
+Rules:
+- Each script must be a complete, ready-to-send text message
+- Tone must be reflected in word choice, not just stated
+- "why" explains the psychology behind why this approach works
+- Keep each text message 1-3 sentences, natural and human
+- Never use placeholder text like [name] or [situation]`;
 
 export default function CoachScreen() {
   const insets = useSafeAreaInsets();
@@ -42,10 +87,8 @@ export default function CoachScreen() {
 
   const [context, setContext] = useState(prefill || "");
   const [selectedTone, setSelectedTone] = useState("Confident");
-  const [result, setResult] = useState("");
+  const [scripts, setScripts] = useState<ScriptCard[] | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
 
   const isCustom = situationId === "custom";
 
@@ -55,36 +98,33 @@ export default function CoachScreen() {
     if (!consumeDailyUse("coach")) return;
 
     setIsGenerating(true);
-    setResult("");
+    setScripts(null);
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      const situation = isCustom ? context : `${situationLabel}${context ? `. Context: ${context}` : ""}`;
-      await streamResponse("coach", { situation, context: isCustom ? "" : context, tone: selectedTone }, (text) => {
-        setResult(text);
-      });
+      const situation = isCustom
+        ? context
+        : `${situationLabel}${context ? `. Context: ${context}` : ""}`;
+      const userMsg = `Situation: ${situation}\nPreferred tone: ${selectedTone}`;
+
+      const raw = await callAI(COACH_SYSTEM, userMsg);
+
+      if (raw) {
+        const parsed = tryParseJSON<{ scripts: ScriptCard[] }>(raw);
+        if (parsed?.scripts && Array.isArray(parsed.scripts) && parsed.scripts.length > 0) {
+          setScripts(parsed.scripts);
+          incrementScripts();
+          if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          return;
+        }
+      }
+      setScripts(FALLBACK_SCRIPTS);
       incrementScripts();
-      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
-      setResult("Something went wrong. Please try again.");
+      setScripts(FALLBACK_SCRIPTS);
     } finally {
       setIsGenerating(false);
     }
-  };
-
-  const handleCopy = async () => {
-    if (!result) return;
-    try {
-      if (Platform.OS === "web") {
-        await navigator.clipboard.writeText(result);
-      } else {
-        const Clipboard = await import("expo-clipboard");
-        await Clipboard.setStringAsync(result);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {}
   };
 
   const webTop = Platform.OS === "web" ? 67 : 0;
@@ -104,13 +144,12 @@ export default function CoachScreen() {
           />
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>{situationLabel || "Custom"}</Text>
-            <Text style={styles.headerSub}>AI Coach</Text>
+            <Text style={styles.headerSub}>AI Script Coach</Text>
           </View>
         </View>
       </View>
 
       <ScrollView
-        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 + webBottom }]}
         keyboardShouldPersistTaps="handled"
@@ -125,7 +164,7 @@ export default function CoachScreen() {
           textAlignVertical="top"
         />
 
-        <Text style={styles.sectionTitle}>Choose a tone</Text>
+        <Text style={styles.sectionTitle}>Preferred tone</Text>
         <View style={styles.toneRow}>
           {TONES.map((tone) => {
             const isSelected = selectedTone === tone.label;
@@ -149,9 +188,7 @@ export default function CoachScreen() {
                   size={14}
                   color={isSelected ? tone.color : "rgba(255,255,255,0.4)"}
                 />
-                <Text
-                  style={[styles.toneText, { color: isSelected ? tone.color : "rgba(255,255,255,0.4)" }]}
-                >
+                <Text style={[styles.toneText, { color: isSelected ? tone.color : "rgba(255,255,255,0.4)" }]}>
                   {tone.label}
                 </Text>
               </Pressable>
@@ -170,12 +207,23 @@ export default function CoachScreen() {
           disabled={isGenerating || (isCustom && !context.trim()) || isLimited}
           style={({ pressed }) => [
             styles.generateBtn,
-            isLimited && { opacity: 1 },
-            { opacity: (isGenerating || (isCustom && !context.trim()) || isLimited) ? (isLimited ? 1 : 0.5) : pressed ? 0.9 : 1 },
+            {
+              opacity: isLimited
+                ? 1
+                : isGenerating || (isCustom && !context.trim())
+                ? 0.5
+                : pressed
+                ? 0.9
+                : 1,
+            },
           ]}
         >
           <LinearGradient
-            colors={isLimited ? ["rgba(244,63,94,0.6)", "rgba(225,29,72,0.6)"] : ["rgba(139,92,246,0.8)", "rgba(99,102,241,0.8)"]}
+            colors={
+              isLimited
+                ? ["rgba(244,63,94,0.6)", "rgba(225,29,72,0.6)"]
+                : ["rgba(139,92,246,0.8)", "rgba(99,102,241,0.8)"]
+            }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -195,28 +243,37 @@ export default function CoachScreen() {
           )}
         </Pressable>
 
-        {(!!result || isGenerating) && (
-          <View style={styles.resultCard}>
-            <View style={styles.resultHeader}>
-              <View style={styles.resultTitleRow}>
-                <Feather name="message-square" size={14} color="#8B5CF6" />
-                <Text style={styles.resultTitle}>YOUR SCRIPT</Text>
-              </View>
-              {!!result && !isGenerating && (
-                <View style={styles.resultActions}>
-                  <Pressable onPress={handleCopy} style={styles.actionBtn}>
-                    <Feather name={copied ? "check" : "copy"} size={14} color={copied ? "#10B981" : "rgba(255,255,255,0.4)"} />
-                  </Pressable>
-                  <Pressable onPress={() => { setResult(""); handleGenerate(); }} style={styles.actionBtn}>
-                    <Feather name="refresh-cw" size={14} color="rgba(255,255,255,0.4)" />
-                  </Pressable>
-                </View>
-              )}
-            </View>
-            <Text style={styles.resultText}>{result || "Thinking..."}</Text>
-            {!!result && !isGenerating && <ShareBar text={result} />}
+        {isGenerating && (
+          <View style={styles.loadingCard}>
+            <ActivityIndicator color="#A78BFA" size="large" />
+            <Text style={styles.loadingText}>Crafting 4 scripts for you...</Text>
           </View>
         )}
+
+        {scripts && scripts.map((script, idx) => {
+          const toneColor = TONE_COLORS[script.tone.toLowerCase()] || "#A78BFA";
+          return (
+            <View key={idx} style={[styles.scriptCard, { borderLeftColor: toneColor + "60" }]}>
+              <View style={[styles.toneBadge, { backgroundColor: toneColor + "20", borderColor: toneColor + "30" }]}>
+                <Text style={[styles.toneBadgeText, { color: toneColor }]}>
+                  {script.tone.toUpperCase()}
+                </Text>
+              </View>
+
+              <Text style={styles.scriptText}>{script.text}</Text>
+
+              <View style={styles.whyBox}>
+                <View style={styles.whyHeader}>
+                  <Feather name="info" size={11} color="rgba(255,255,255,0.3)" />
+                  <Text style={styles.whyLabel}>WHY THIS WORKS</Text>
+                </View>
+                <Text style={styles.whyText}>{script.why}</Text>
+              </View>
+
+              <ShareBar text={script.text} />
+            </View>
+          );
+        })}
       </ScrollView>
     </DarkBackground>
   );
@@ -320,46 +377,68 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "PlusJakartaSans_700Bold",
   },
-  resultCard: {
+  loadingCard: {
+    alignItems: "center",
+    paddingVertical: 32,
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 13,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: "rgba(255,255,255,0.4)",
+  },
+  scriptCard: {
     backgroundColor: "rgba(255,255,255,0.06)",
     borderRadius: 24,
     padding: 18,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.10)",
     borderLeftWidth: 2,
-    borderLeftColor: "rgba(139,92,246,0.4)",
-  },
-  resultHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
     marginBottom: 12,
   },
-  resultTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+  toneBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 12,
   },
-  resultTitle: {
+  toneBadgeText: {
     fontSize: 10,
     fontFamily: "PlusJakartaSans_700Bold",
-    color: "#8B5CF6",
     letterSpacing: 0.8,
   },
-  resultActions: {
-    flexDirection: "row",
-    gap: 4,
-  },
-  actionBtn: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  resultText: {
-    fontSize: 14.5,
-    fontFamily: "PlusJakartaSans_400Regular",
-    color: "rgba(255,255,255,0.85)",
+  scriptText: {
+    fontSize: 15,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: "rgba(255,255,255,0.9)",
     lineHeight: 24,
+    marginBottom: 14,
+  },
+  whyBox: {
+    backgroundColor: "rgba(255,255,255,0.03)",
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.05)",
+  },
+  whyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginBottom: 5,
+  },
+  whyLabel: {
+    fontSize: 9,
+    fontFamily: "PlusJakartaSans_700Bold",
+    color: "rgba(255,255,255,0.25)",
+    letterSpacing: 0.8,
+  },
+  whyText: {
+    fontSize: 12.5,
+    fontFamily: "PlusJakartaSans_400Regular",
+    color: "rgba(255,255,255,0.45)",
+    lineHeight: 19,
   },
 });
