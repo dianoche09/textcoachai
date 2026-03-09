@@ -75,8 +75,17 @@ Three buttons: Copy (expo-clipboard), WhatsApp (Linking/wa.me), iMessage (sms: s
 - Daily challenges with XP rewards
 - Streak tracking
 
+## Subscriptions & Payments
+
+- **Adapty SDK** - Handles in-app purchases and subscriptions
+- **Pro Plan**: Unlock unlimited daily uses of all features
+- **Mock Mode**: In dev/web, Adapty uses mock SDK with 3 plan tiers (Weekly $6.99, Monthly $14.99, Yearly $69.99)
+- **Paywall**: Modal at `components/Paywall.tsx` with plan selection and purchase flow
+- **Pro State**: Stored in AsyncStorage (`@textcoach_pro`), synced to `useUser()` context
+
 ## Environment
 
 - Backend: Port 5000
 - Frontend (Expo): Port 8081
 - OpenAI via `AI_INTEGRATIONS_OPENAI_API_KEY` and `AI_INTEGRATIONS_OPENAI_BASE_URL`
+- Adapty Public Key via `EXPO_PUBLIC_ADAPTY_PUBLIC_KEY` env var
