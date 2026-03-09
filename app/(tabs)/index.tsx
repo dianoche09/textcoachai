@@ -31,7 +31,7 @@ const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { userData } = useUser();
+  const { userData, openPaywall, isPro, getRemainingUses } = useUser();
   const xpNeeded = getXpForLevel(userData.level);
   const pct = Math.min((userData.xp / xpNeeded) * 100, 100);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -168,7 +168,7 @@ export default function HomeScreen() {
           <Feather name="arrow-right" size={16} color="rgba(255,255,255,0.15)" />
         </Pressable>
 
-        <Pressable style={styles.proBanner}>
+        <Pressable onPress={openPaywall} style={styles.proBanner}>
           <LinearGradient
             colors={["rgba(139,92,246,0.25)", "rgba(99,102,241,0.15)", "rgba(6,182,212,0.1)"]}
             start={{ x: 0, y: 0 }}

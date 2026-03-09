@@ -102,9 +102,9 @@ const scoreStyles = StyleSheet.create({
 
 export default function AnalyzeScreen() {
   const insets = useSafeAreaInsets();
-  const { incrementAnalyzes, consumeDailyUse, getRemainingUses } = useUser();
+  const { incrementAnalyzes, consumeDailyUse, getRemainingUses, openPaywall, isPro } = useUser();
   const remaining = getRemainingUses("analyze");
-  const isLimited = remaining === 0;
+  const isLimited = remaining === 0 && !isPro;
 
   const [text, setText] = useState("");
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
@@ -173,8 +173,8 @@ export default function AnalyzeScreen() {
         </View>
 
         <Pressable
-          onPress={isLimited ? undefined : handleAnalyze}
-          disabled={isAnalyzing || !text.trim() || isLimited}
+          onPress={isLimited ? openPaywall : handleAnalyze}
+          disabled={isAnalyzing || !text.trim()}
           style={({ pressed }) => [
             styles.analyzeBtn,
             {

@@ -44,9 +44,9 @@ const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
 
 export default function PracticeScreen() {
   const insets = useSafeAreaInsets();
-  const { incrementPractices, consumeDailyUse, getRemainingUses } = useUser();
+  const { incrementPractices, consumeDailyUse, getRemainingUses, openPaywall, isPro } = useUser();
   const remaining = getRemainingUses("practice");
-  const isLimited = remaining === 0;
+  const isLimited = remaining === 0 && !isPro;
   const inputRef = useRef<TextInput>(null);
 
   const [selectedScene, setSelectedScene] = useState<typeof PRACTICE_SCENES[0] | null>(null);
@@ -212,8 +212,8 @@ export default function PracticeScreen() {
             {PRACTICE_SCENES.map((scene, i) => (
               <Pressable
                 key={scene.label}
-                onPress={() => handleSelectScene(scene)}
-                style={({ pressed }) => [styles.sceneCard, { opacity: isLimited ? 0.45 : pressed ? 0.8 : 1 }]}
+                onPress={() => isLimited ? openPaywall() : handleSelectScene(scene)}
+                style={({ pressed }) => [styles.sceneCard, { opacity: pressed ? 0.8 : 1 }]}
               >
                 <IconGlass name={ICON_MAP[scene.icon] || "message-circle"} color={scene.color} size={42} />
                 <View style={{ flex: 1 }}>
@@ -235,8 +235,8 @@ export default function PracticeScreen() {
             onChangeText={setCustomPrompt}
           />
           <Pressable
-            onPress={() => !isLimited && customPrompt.trim() && handleSelectScene({ icon: "message-circle", label: "Custom", prompt: customPrompt.trim(), color: "#F59E0B" })}
-            disabled={!customPrompt.trim() || isLimited}
+            onPress={() => isLimited ? openPaywall() : customPrompt.trim() && handleSelectScene({ icon: "message-circle", label: "Custom", prompt: customPrompt.trim(), color: "#F59E0B" })}
+            disabled={!isLimited && !customPrompt.trim()}
             style={({ pressed }) => [styles.startBtn, { opacity: (!customPrompt.trim() && !isLimited) ? 0.5 : pressed ? 0.9 : 1 }]}
           >
             <LinearGradient

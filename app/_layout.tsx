@@ -13,7 +13,8 @@ import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
-import { UserProvider } from "@/lib/user-context";
+import { UserProvider, useUser } from "@/lib/user-context";
+import Paywall from "@/components/Paywall";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -24,6 +25,16 @@ function RootLayoutNav() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="coach" />
     </Stack>
+  );
+}
+
+function AppContent() {
+  const { showPaywall, closePaywall, activatePro } = useUser();
+  return (
+    <>
+      <RootLayoutNav />
+      <Paywall visible={showPaywall} onClose={closePaywall} onActivatePro={activatePro} />
+    </>
   );
 }
 
@@ -48,9 +59,9 @@ export default function RootLayout() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <GestureHandlerRootView>
-            <UserProvider>
-              <RootLayoutNav />
-            </UserProvider>
+          <UserProvider>
+            <AppContent />
+          </UserProvider>
         </GestureHandlerRootView>
       </QueryClientProvider>
     </ErrorBoundary>

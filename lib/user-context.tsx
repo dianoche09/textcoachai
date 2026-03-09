@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { UserData, loadUserData, saveUserData, addXp, checkAndAwardBadges, updateStreak } from "./store";
 
 const DAILY_KEY = "@textcoach_daily";
+const PRO_KEY = "@textcoach_pro";
 
 export const DAILY_LIMITS = {
   coach: 3,
@@ -28,6 +29,11 @@ interface UserContextValue {
   userData: UserData;
   isLoading: boolean;
   dailyUsage: DailyUsage;
+  isPro: boolean;
+  showPaywall: boolean;
+  openPaywall: () => void;
+  closePaywall: () => void;
+  activatePro: () => void;
   earnXp: (amount: number) => void;
   incrementScripts: () => void;
   incrementAnalyzes: () => void;
@@ -82,18 +88,31 @@ export function UserProvider({ children }: { children: ReactNode }) {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [dailyUsage, setDailyUsage] = useState<DailyUsage>({ ...DEFAULT_DAILY, date: new Date().toDateString() });
+  const [isPro, setIsPro] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
 
   useEffect(() => {
-    Promise.all([loadUserData(), loadDailyUsage()]).then(([data, daily]) => {
+    Promise.all([loadUserData(), loadDailyUsage(), AsyncStorage.getItem(PRO_KEY)]).then(([data, daily, proVal]) => {
       const updated = updateStreak(data);
       setUserData(updated);
       saveUserData(updated);
       setDailyUsage(daily);
+      if (proVal === "true") setIsPro(true);
       setIsLoading(false);
     });
   }, []);
 
+  const openPaywall = useCallback(() => setShowPaywall(true), []);
+  const closePaywall = useCallback(() => setShowPaywall(false), []);
+
+  const activatePro = useCallback(() => {
+    setIsPro(true);
+    setShowPaywall(false);
+    AsyncStorage.setItem(PRO_KEY, "true");
+  }, []);
+
   const consumeDailyUse = useCallback((type: keyof typeof DAILY_LIMITS): boolean => {
+    if (isPro) return true;
     const today = new Date().toDateString();
     const current = dailyUsage.date === today ? dailyUsage : { ...DEFAULT_DAILY, date: today };
     if (current[type] >= DAILY_LIMITS[type]) return false;
@@ -101,15 +120,16 @@ export function UserProvider({ children }: { children: ReactNode }) {
     setDailyUsage(next);
     saveDailyUsage(next);
     return true;
-  }, [dailyUsage]);
+  }, [dailyUsage, isPro]);
 
   const getRemainingUses = useCallback(
     (type: keyof typeof DAILY_LIMITS): number => {
+      if (isPro) return DAILY_LIMITS[type];
       const today = new Date().toDateString();
       const count = dailyUsage.date === today ? dailyUsage[type] : 0;
       return Math.max(0, DAILY_LIMITS[type] - count);
     },
-    [dailyUsage]
+    [dailyUsage, isPro]
   );
 
   const earnXp = useCallback((amount: number) => {
@@ -146,6 +166,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
       userData,
       isLoading,
       dailyUsage,
+      isPro,
+      showPaywall,
+      openPaywall,
+      closePaywall,
+      activatePro,
       earnXp,
       incrementScripts,
       incrementAnalyzes,
@@ -154,7 +179,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       consumeDailyUse,
       getRemainingUses,
     }),
-    [userData, isLoading, dailyUsage, earnXp, incrementScripts, incrementAnalyzes, incrementPractices, completeChallenge, consumeDailyUse, getRemainingUses]
+    [userData, isLoading, dailyUsage, isPro, showPaywall, openPaywall, closePaywall, activatePro, earnXp, incrementScripts, incrementAnalyzes, incrementPractices, completeChallenge, consumeDailyUse, getRemainingUses]
   );
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;

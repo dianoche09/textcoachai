@@ -13,16 +13,19 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 
 import { DAILY_CHALLENGES, BADGES } from "@/constants/data";
-import { useUser } from "@/lib/user-context";
+import { useUser, DAILY_LIMITS } from "@/lib/user-context";
 import { getXpForLevel } from "@/lib/store";
 import DarkBackground from "@/components/DarkBackground";
 import IconGlass from "@/components/IconGlass";
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { userData, completeChallenge, earnXp } = useUser();
+  const { userData, completeChallenge, earnXp, openPaywall, isPro, getRemainingUses } = useUser();
   const xpNeeded = getXpForLevel(userData.level);
   const pct = Math.min((userData.xp / xpNeeded) * 100, 100);
+  const coachUsed = isPro ? 0 : Math.max(0, DAILY_LIMITS.coach - getRemainingUses("coach"));
+  const analyzeUsed = isPro ? 0 : Math.max(0, DAILY_LIMITS.analyze - getRemainingUses("analyze"));
+  const practiceUsed = isPro ? 0 : Math.max(0, DAILY_LIMITS.practice - getRemainingUses("practice"));
 
   const handleCompleteChallenge = (challenge: typeof DAILY_CHALLENGES[0]) => {
     if (userData.completedChallenges.includes(challenge.id)) return;
@@ -83,30 +86,57 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <Pressable style={styles.proBanner}>
+        <Pressable onPress={isPro ? undefined : openPaywall} style={styles.proBanner}>
           <LinearGradient
-            colors={["rgba(139,92,246,0.25)", "rgba(99,102,241,0.15)", "rgba(6,182,212,0.1)"]}
+            colors={isPro
+              ? ["rgba(52,211,153,0.15)", "rgba(16,185,129,0.08)"]
+              : ["rgba(139,92,246,0.25)", "rgba(99,102,241,0.15)", "rgba(6,182,212,0.1)"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
-          <View style={styles.proIcon}>
+          <View style={[styles.proIcon, isPro && { borderWidth: 1, borderColor: "rgba(52,211,153,0.3)" }]}>
             <LinearGradient
-              colors={["#A78BFA", "#6366F1"]}
+              colors={isPro ? ["#34D399", "#059669"] : ["#A78BFA", "#6366F1"]}
               style={StyleSheet.absoluteFill}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
             />
-            <Feather name="star" size={16} color="#fff" />
+            <Feather name={isPro ? "check" : "star"} size={16} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.proTitle}>Upgrade to Pro</Text>
-            <Text style={styles.proSub}>Unlimited coaching</Text>
+            <Text style={[styles.proTitle, isPro && { color: "#6EE7B7" }]}>
+              {isPro ? "Pro Active" : "Upgrade to Pro"}
+            </Text>
+            <Text style={styles.proSub}>
+              {isPro ? "All features unlocked" : "Unlimited coaching"}
+            </Text>
           </View>
-          <View style={styles.proPrice}>
-            <Text style={styles.proPriceText}>$6.99/wk</Text>
-          </View>
+          {!isPro && (
+            <View style={styles.proPrice}>
+              <Text style={styles.proPriceText}>$6.99/wk</Text>
+            </View>
+          )}
         </Pressable>
+
+        {!isPro && (
+          <View style={styles.usageRow}>
+            <View style={styles.usageItem}>
+              <Text style={styles.usageVal}>{coachUsed}/{DAILY_LIMITS.coach}</Text>
+              <Text style={styles.usageLabel}>Scripts</Text>
+            </View>
+            <View style={styles.usageDivider} />
+            <View style={styles.usageItem}>
+              <Text style={styles.usageVal}>{analyzeUsed}/{DAILY_LIMITS.analyze}</Text>
+              <Text style={styles.usageLabel}>Analyzed</Text>
+            </View>
+            <View style={styles.usageDivider} />
+            <View style={styles.usageItem}>
+              <Text style={styles.usageVal}>{practiceUsed}/{DAILY_LIMITS.practice}</Text>
+              <Text style={styles.usageLabel}>Practice</Text>
+            </View>
+          </View>
+        )}
 
         <Text style={styles.sectionTitle}>Daily Challenges</Text>
         <View style={styles.challengeList}>
@@ -387,5 +417,36 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "PlusJakartaSans_600SemiBold",
     textAlign: "center",
+  },
+  usageRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderRadius: 14,
+    paddingVertical: 10,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.06)",
+  },
+  usageItem: {
+    flex: 1,
+    alignItems: "center",
+    gap: 2,
+  },
+  usageVal: {
+    fontSize: 13,
+    fontFamily: "PlusJakartaSans_700Bold",
+    color: "rgba(255,255,255,0.55)",
+  },
+  usageLabel: {
+    fontSize: 10,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: "rgba(255,255,255,0.25)",
+  },
+  usageDivider: {
+    width: 1,
+    height: 26,
+    backgroundColor: "rgba(255,255,255,0.08)",
   },
 });

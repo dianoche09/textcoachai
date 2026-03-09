@@ -81,9 +81,9 @@ export default function CoachScreen() {
     situationLabel: string;
     prefill?: string;
   }>();
-  const { incrementScripts, consumeDailyUse, getRemainingUses } = useUser();
+  const { incrementScripts, consumeDailyUse, getRemainingUses, openPaywall, isPro } = useUser();
   const remaining = getRemainingUses("coach");
-  const isLimited = remaining === 0;
+  const isLimited = remaining === 0 && !isPro;
 
   const [context, setContext] = useState(prefill || "");
   const [selectedTone, setSelectedTone] = useState("Confident");
@@ -203,8 +203,8 @@ export default function CoachScreen() {
         </View>
 
         <Pressable
-          onPress={isLimited ? undefined : handleGenerate}
-          disabled={isGenerating || (isCustom && !context.trim()) || isLimited}
+          onPress={isLimited ? openPaywall : handleGenerate}
+          disabled={isGenerating || (isCustom && !context.trim())}
           style={({ pressed }) => [
             styles.generateBtn,
             {

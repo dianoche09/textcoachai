@@ -1,0 +1,132 @@
+I need to integrate Adapty for in-app subscriptions and add a freemium paywall system.
+
+## Part 1: Usage Tracking (No Adapty SDK needed for this)
+
+Since the app currently runs as a web app on Replit, we can't use Adapty's native SDK yet (it requires a native iOS/Android build). Instead, implement a local freemium system that tracks usage and shows a paywall UI. Later when we build the native app, we'll connect Adapty.
+
+### Free tier limits:
+- Coach: 3 free script generations per day
+- Analyze: 2 free text analyses per day  
+- Practice: 3 free practice sessions per day
+
+### Implementation:
+1. Create a `useSubscription` hook or context that tracks:
+   - `isPro: boolean` (default false)
+   - `usage: { coach: number, analyze: number, practice: number }`
+   - `lastResetDate: string` (resets daily)
+   
+2. Functions needed:
+   - `canUse(type)` — returns true if user has remaining free uses or isPro
+   - `useCredit(type)` — decrements remaining uses
+   - `getUsage(type)` — returns current usage count
+   - `getLimit(type)` — returns the limit (3, 2, or 3)
+
+3. Reset usage counts when the date changes (new day = fresh credits)
+
+### Show usage on each screen:
+- Below the screen title, show: "2/3 free today" in subtle text
+- When at limit: show "Daily limit reached" in red
+
+## Part 2: Paywall Screen
+
+Create a beautiful full-screen paywall that appears when:
+- User hits their daily limit and taps the action button
+- User taps the "Upgrade to Pro" banner anywhere in the app
+- User taps a "Pro" button in the profile screen
+
+### Paywall Design (dark glassmorphism matching our app theme):
+
+**Header area:**
+- Large gradient text: "Unlock Unlimited"
+- Subtitle: "Never hold back on what to say"
+
+**Features list (with checkmark icons):**
+- ✓ Unlimited AI coaching scripts
+- ✓ Text conversation analysis  
+- ✓ Practice mode with AI roleplay
+- ✓ WhatsApp & iMessage direct share
+- ✓ Daily challenges & XP rewards
+- ✓ Priority AI responses
+
+**3 plan cards (horizontal row or vertical stack):**
+
+Card 1 — Weekly:
+- Label: "Weekly"
+- Price: "$6.99/wk"
+- Subtitle: "Try it out"
+- Style: glass card, normal
+
+Card 2 — Monthly (show as middle option):
+- Label: "Monthly"  
+- Price: "$14.99/mo"
+- Subtitle: "Save 46%"
+- Style: glass card, normal
+
+Card 3 — Yearly (highlight as recommended):
+- Label: "Yearly"
+- Price: "$69.99/yr"
+- Subtitle: "Save 81%"
+- Badge: "BEST VALUE" in a small purple tag
+- Style: glass card with purple border glow, slightly larger or elevated
+
+**CTA Button:**
+- "Continue" or "Start Free Trial" — full width purple gradient button
+- Below it: "Restore Purchases" link in subtle text
+- Below that: "Cancel anytime. Terms & Privacy Policy" in very small text
+
+**Selected state:**
+- Tapping a plan card highlights it (purple border + glow)
+- Default selection: Yearly (pre-selected)
+
+**Close button:**
+- Small X in top-right corner to dismiss paywall
+
+### Paywall behavior:
+- Since we can't process real payments in web mode, tapping "Continue" should show an alert: "Subscriptions are available in the iOS app. Download from the App Store to subscribe!"
+- For testing: add a hidden "Debug: Activate Pro" button (maybe triple-tap the logo) that sets isPro = true so we can test the full pro experience
+
+## Part 3: Pro Nudges Throughout the App
+
+### Coach screen:
+- Show usage "2/3 free today" 
+- When usage >= 2 (one left): show compact Pro banner above the input
+- When at limit (3/3): change "Coach Me" button to "Upgrade to Unlock" (red/rose color, shield icon)
+
+### Analyze screen:
+- Show usage "1/2 free today"
+- When usage >= 1: show compact Pro banner
+- When at limit: change "Analyze" button to "Upgrade to Unlock"
+
+### Practice screen:
+- Show compact Pro banner at bottom of scenario list
+- When at limit: block starting new sessions
+
+### Profile screen:
+- Large Pro banner (already exists, keep it)
+- Show usage stats: "Scripts: 2/3 | Analyzed: 1/2 | Practices: 0/3"
+
+### Home screen:
+- Pro banner at bottom of situation list (already exists, keep it)
+
+## Part 4: Action Button States
+
+When user is at their daily limit, the main action buttons should change:
+
+Before limit:
+```
+[✨ Coach Me]  — purple button
+```
+
+At limit:
+```
+[🔒 Upgrade to Unlock]  — rose/red button, opens paywall
+```
+
+Same pattern for Analyze and Practice buttons.
+
+## Design specs:
+- All paywall UI should match the existing dark glassmorphism theme
+- Glass cards with backdrop-filter blur
+- Purple accent color (#8B5CF6) for selected/highlighted elements
+- Animations: fadeUp for paywall entry, smooth transitions for plan selection
+- The paywall should feel premium, not cheap
