@@ -17,9 +17,10 @@ import * as Haptics from "expo-haptics";
 
 import { TONES } from "@/constants/data";
 import { streamResponse } from "@/lib/stream";
-import { useUser } from "@/lib/user-context";
+import { useUser, DAILY_LIMITS } from "@/lib/user-context";
 import DarkBackground from "@/components/DarkBackground";
 import IconGlass from "@/components/IconGlass";
+import ShareBar from "@/components/ShareBar";
 
 const TONE_ICONS: Record<string, keyof typeof Feather.glyphMap> = {
   zap: "zap",
@@ -35,7 +36,9 @@ export default function CoachScreen() {
     situationLabel: string;
     prefill?: string;
   }>();
-  const { incrementScripts } = useUser();
+  const { incrementScripts, consumeDailyUse, getRemainingUses } = useUser();
+  const remaining = getRemainingUses("coach");
+  const isLimited = remaining === 0;
 
   const [context, setContext] = useState(prefill || "");
   const [selectedTone, setSelectedTone] = useState("Confident");
@@ -49,6 +52,7 @@ export default function CoachScreen() {
   const handleGenerate = async () => {
     if (isGenerating) return;
     if (isCustom && !context.trim()) return;
+    if (!consumeDailyUse("coach")) return;
 
     setIsGenerating(true);
     setResult("");
@@ -155,22 +159,34 @@ export default function CoachScreen() {
           })}
         </View>
 
+        <View style={styles.usageRow}>
+          <Text style={styles.usageText}>
+            {isLimited ? "Daily limit reached" : `${remaining}/${DAILY_LIMITS.coach} free today`}
+          </Text>
+        </View>
+
         <Pressable
-          onPress={handleGenerate}
-          disabled={isGenerating || (isCustom && !context.trim())}
+          onPress={isLimited ? undefined : handleGenerate}
+          disabled={isGenerating || (isCustom && !context.trim()) || isLimited}
           style={({ pressed }) => [
             styles.generateBtn,
-            { opacity: (isGenerating || (isCustom && !context.trim())) ? 0.5 : pressed ? 0.9 : 1 },
+            isLimited && { opacity: 1 },
+            { opacity: (isGenerating || (isCustom && !context.trim()) || isLimited) ? (isLimited ? 1 : 0.5) : pressed ? 0.9 : 1 },
           ]}
         >
           <LinearGradient
-            colors={["rgba(139,92,246,0.8)", "rgba(99,102,241,0.8)"]}
+            colors={isLimited ? ["rgba(244,63,94,0.6)", "rgba(225,29,72,0.6)"] : ["rgba(139,92,246,0.8)", "rgba(99,102,241,0.8)"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
           {isGenerating ? (
             <ActivityIndicator color="#fff" size="small" />
+          ) : isLimited ? (
+            <>
+              <Feather name="shield" size={16} color="#fff" />
+              <Text style={styles.generateText}>Upgrade to Unlock</Text>
+            </>
           ) : (
             <>
               <Feather name="zap" size={16} color="#fff" />
@@ -198,12 +214,7 @@ export default function CoachScreen() {
               )}
             </View>
             <Text style={styles.resultText}>{result || "Thinking..."}</Text>
-            {copied && (
-              <View style={styles.copiedBadge}>
-                <Feather name="check" size={12} color="#10B981" />
-                <Text style={styles.copiedText}>Copied!</Text>
-              </View>
-            )}
+            {!!result && !isGenerating && <ShareBar text={result} />}
           </View>
         )}
       </ScrollView>
@@ -284,6 +295,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "PlusJakartaSans_600SemiBold",
   },
+  usageRow: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginBottom: 8,
+  },
+  usageText: {
+    fontSize: 11,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: "rgba(255,255,255,0.3)",
+  },
   generateBtn: {
     borderRadius: 16,
     paddingVertical: 16,
@@ -340,23 +361,5 @@ const styles = StyleSheet.create({
     fontFamily: "PlusJakartaSans_400Regular",
     color: "rgba(255,255,255,0.85)",
     lineHeight: 24,
-  },
-  copiedBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: "rgba(16,185,129,0.1)",
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "rgba(16,185,129,0.15)",
-    alignSelf: "flex-start",
-  },
-  copiedText: {
-    fontSize: 12,
-    fontFamily: "PlusJakartaSans_600SemiBold",
-    color: "#10B981",
   },
 });

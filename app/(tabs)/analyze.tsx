@@ -15,13 +15,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 
 import { streamResponse } from "@/lib/stream";
-import { useUser } from "@/lib/user-context";
+import { useUser, DAILY_LIMITS } from "@/lib/user-context";
 import DarkBackground from "@/components/DarkBackground";
 import IconGlass from "@/components/IconGlass";
+import ShareBar from "@/components/ShareBar";
 
 export default function AnalyzeScreen() {
   const insets = useSafeAreaInsets();
-  const { incrementAnalyzes } = useUser();
+  const { incrementAnalyzes, consumeDailyUse, getRemainingUses } = useUser();
+  const remaining = getRemainingUses("analyze");
+  const isLimited = remaining === 0;
 
   const [text, setText] = useState("");
   const [result, setResult] = useState("");
@@ -29,6 +32,7 @@ export default function AnalyzeScreen() {
 
   const handleAnalyze = async () => {
     if (isAnalyzing || !text.trim()) return;
+    if (!consumeDailyUse("analyze")) return;
 
     setIsAnalyzing(true);
     setResult("");
@@ -74,22 +78,33 @@ export default function AnalyzeScreen() {
           textAlignVertical="top"
         />
 
+        <View style={styles.usageRow}>
+          <Text style={styles.usageText}>
+            {isLimited ? "Daily limit reached" : `${remaining}/${DAILY_LIMITS.analyze} free today`}
+          </Text>
+        </View>
+
         <Pressable
-          onPress={handleAnalyze}
-          disabled={isAnalyzing || !text.trim()}
+          onPress={isLimited ? undefined : handleAnalyze}
+          disabled={isAnalyzing || !text.trim() || isLimited}
           style={({ pressed }) => [
             styles.analyzeBtn,
-            { opacity: (isAnalyzing || !text.trim()) ? 0.5 : pressed ? 0.9 : 1 },
+            { opacity: (isAnalyzing || !text.trim() || isLimited) ? (isLimited ? 1 : 0.5) : pressed ? 0.9 : 1 },
           ]}
         >
           <LinearGradient
-            colors={["rgba(14,165,233,0.7)", "rgba(6,182,212,0.7)"]}
+            colors={isLimited ? ["rgba(244,63,94,0.6)", "rgba(225,29,72,0.6)"] : ["rgba(14,165,233,0.7)", "rgba(6,182,212,0.7)"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
           {isAnalyzing ? (
             <ActivityIndicator color="#fff" size="small" />
+          ) : isLimited ? (
+            <>
+              <Feather name="shield" size={16} color="#fff" />
+              <Text style={styles.analyzeBtnText}>Upgrade to Unlock</Text>
+            </>
           ) : (
             <>
               <Feather name="clipboard" size={16} color="#fff" />
@@ -105,6 +120,7 @@ export default function AnalyzeScreen() {
               <Text style={styles.resultTitle}>ANALYSIS</Text>
             </View>
             <Text style={styles.resultText}>{result || "Analyzing..."}</Text>
+            {!!result && !isAnalyzing && <ShareBar text={result} />}
           </View>
         )}
       </ScrollView>
@@ -146,6 +162,16 @@ const styles = StyleSheet.create({
     maxHeight: 200,
     marginBottom: 16,
     lineHeight: 20,
+  },
+  usageRow: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginBottom: 8,
+  },
+  usageText: {
+    fontSize: 11,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: "rgba(255,255,255,0.3)",
   },
   analyzeBtn: {
     borderRadius: 16,

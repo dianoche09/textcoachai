@@ -29,6 +29,20 @@ AI-powered text messaging coach that helps users craft, analyze, and practice di
 - `/(tabs)/profile` - User stats, XP/level, daily challenges, badges
 - `/coach` - Script generation with tone selection (pushed from Home)
 
+## Freemium Usage Limits
+
+Daily limits tracked in AsyncStorage (`@textcoach_daily`), resets each day:
+- Coach: 3 free script generations/day
+- Analyze: 2 free analyses/day
+- Practice: 3 free sessions/day
+
+When limit is reached, button turns red and shows "Upgrade to Unlock" with shield icon.
+
+## ShareBar Component
+
+Located at `components/ShareBar.tsx`. Placed below AI result cards.
+Three buttons: Copy (expo-clipboard), WhatsApp (Linking/wa.me), iMessage (sms: scheme).
+
 ## Key Files
 
 - `app/(tabs)/` - Tab screen files (index, analyze, practice, profile)

@@ -1,0 +1,231 @@
+# TextCoach — Replit Agent Promptları
+# =====================================
+# Her promptu TEKER TEKER kopyala, Replit Agent'a yapıştır.
+# Agent işini bitirsin, test et, sonra sıradakine geç.
+# Sorun olursa Claude'a (bana) sor.
+
+
+# ═══════════════════════════════════════
+# ADIM 1: WhatsApp / iMessage Share Bar
+# ═══════════════════════════════════════
+
+## PROMPT 1A — Share Bar Component
+
+In the Coach screen, after each generated script card's "Why this works" section, add a 3-button share bar. Create a reusable ShareBar component.
+
+The ShareBar component takes a `text` prop (the script text to share) and renders 3 buttons side by side:
+
+**Button 1 — Copy:**
+- Icon: Copy from lucide-react (changes to Check when copied)
+- Label: "Copy" (changes to "Copied!" for 1.5 seconds)
+- Style: background rgba(255,255,255,0.04), border 1px solid rgba(255,255,255,0.07), color rgba(255,255,255,0.5)
+- Copied state: background rgba(139,92,246,0.15), border rgba(139,92,246,0.3), color #A78BFA
+- onClick: navigator.clipboard.writeText(text)
+
+**Button 2 — WhatsApp:**
+- Icon: use a small green circle with MessageCircle icon, or inline WhatsApp SVG
+- Label: "WhatsApp"
+- Style: background rgba(37,211,102,0.08), border 1px solid rgba(37,211,102,0.15), color #25D366
+- onClick: window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank")
+- For React Native: use Linking.openURL(`whatsapp://send?text=${encodeURIComponent(text)}`)
+
+**Button 3 — iMessage:**
+- Icon: MessageCircle from lucide-react
+- Label: "iMessage"
+- Style: background rgba(52,199,89,0.08), border 1px solid rgba(52,199,89,0.15), color #34C759
+- onClick: window.open(`sms:&body=${encodeURIComponent(text)}`, "_self")
+- For React Native: use Linking.openURL(`sms:&body=${encodeURIComponent(text)}`)
+
+**Layout specs:**
+- Container: display flex, gap 6px
+- Each button: flex 1, display flex, align-items center, justify-content center, gap 4px
+- Padding: 9px 0, border-radius 10px
+- Font: 11px, weight 600
+- All buttons should be glass-themed matching the dark glassmorphism design
+
+**Where to add:**
+1. In CoachScreen — inside each script card, after the "Why this works" box, add <ShareBar text={script.text} />
+2. In AnalyzeScreen — inside each reply card (Safe Reply, Bold Reply), add <ShareBar text={reply.text} />
+
+
+---
+
+
+# ═══════════════════════════════════════
+# ADIM 2: OpenAI API Bağlantısı
+# ═══════════════════════════════════════
+
+## PROMPT 2A — Backend API Route
+
+Create a backend API route at /api/ai that acts as a proxy for OpenAI API calls. This keeps the API key secure on the server side.
+
+**Route: POST /api/ai**
+
+Request body:
+```json
+{
+  "system": "system prompt string",
+  "user": "user message string"
+}
+```
+
+Implementation:
+- Read OPENAI_API_KEY from environment variables (Replit Secrets)
+- Call OpenAI Chat Completions API: POST https://api.openai.com/v1/chat/completions
+- Model: "gpt-4o-mini" (cheapest, fastest)
+- max_tokens: 1024
+- temperature: 0.8
+- Return the assistant's message content as JSON: { "result": "..." }
+- Handle errors gracefully: return { "error": "message" } with status 500
+- Add basic rate limiting: max 20 requests per minute per IP
+
+**Environment variable needed:**
+Make sure OPENAI_API_KEY is set in Replit Secrets.
+
+
+## PROMPT 2B — Connect Frontend to Backend
+
+Update the frontend to call our /api/ai backend route instead of calling OpenAI directly.
+
+Create a utility function `callAI(systemPrompt, userMessage)` that:
+1. POSTs to /api/ai with { system: systemPrompt, user: userMessage }
+2. Parses the JSON response
+3. Returns the result string, or null on error
+
+Then update these screens to use callAI():
+
+**CoachScreen:**
+- System prompt: "You are TextCoach. Generate 4 scripts. Return ONLY valid JSON: {\"scripts\":[{\"tone\":\"confident\",\"text\":\"message\",\"why\":\"psychology\"},{\"tone\":\"empathetic\",\"text\":\"...\",\"why\":\"...\"},{\"tone\":\"witty\",\"text\":\"...\",\"why\":\"...\"},{\"tone\":\"assertive\",\"text\":\"...\",\"why\":\"...\"}]}"
+- User message: the situation description + context
+- Parse the JSON response into 4 script cards
+- Keep fallback scripts if API fails
+
+**AnalyzeScreen:**
+- System prompt: "Analyze this text conversation. Return ONLY valid JSON: {\"vibe\":\"...\",\"tone\":\"...\",\"red_flags\":[\"...\"],\"green_flags\":[\"...\"],\"subtext\":\"...\",\"power\":\"...\",\"next_move\":\"...\",\"score\":75,\"replies\":[{\"label\":\"Safe\",\"text\":\"...\"},{\"label\":\"Bold\",\"text\":\"...\"}]}"
+- User message: the pasted conversation
+- Parse and display results
+- Keep fallback results if API fails
+
+**PracticeScreen:**
+- System prompt changes per scenario (already defined in the code)
+- Send conversation history each turn
+- Detect JSON feedback response to end the session
+
+
+---
+
+
+# ═══════════════════════════════════════
+# ADIM 3: Pro Subscription / Paywall
+# ═══════════════════════════════════════
+
+## PROMPT 3A — Usage Tracking & Paywall UI
+
+Add a freemium usage tracking system and Pro upgrade prompts throughout the app.
+
+**Free tier limits:**
+- Coach: 3 free script generations per day
+- Analyze: 2 free analyses per day
+- Practice: 3 free practice sessions per day
+
+**Implementation:**
+1. Track usage in React state (or localStorage if available): { coach: 0, analyze: 0, practice: 0, lastResetDate: "2025-01-01" }
+2. Reset counts when the date changes
+3. Before each AI call, check if the user has remaining free uses
+4. Show usage indicator: "2/3 free today" below the screen title
+5. When limit is reached, disable the action button and change it to "Upgrade to Unlock" with a lock/shield icon and rose-red color
+
+**Pro Banner (already exists, enhance it):**
+- Add shimmer animation to make it eye-catching
+- Show it in these locations:
+  - Home screen: at the bottom of the situation list
+  - Coach screen: appears when usage hits 2/3 (warning)
+  - Analyze screen: appears when usage hits 1/2
+  - Practice screen: at the bottom of scenario list
+  - Profile screen: prominent placement below the level card
+- onClick: show an alert or modal saying "Pro — $6.99/week — Unlimited coaching, analysis & practice. Coming soon!"
+
+**Visual design:**
+- Use the existing ProBanner component style (gradient purple background, shimmer, Star icon)
+- "Upgrade to Unlock" button: background rgba(244,63,94,0.6), Shield icon, white text
+
+
+---
+
+
+# ═══════════════════════════════════════
+# ADIM 4: App Store Hazırlığı
+# ═══════════════════════════════════════
+
+## PROMPT 4A — App Metadata & Polish
+
+Prepare the app for App Store submission:
+
+1. **App Icon**: Generate a 1024x1024 app icon that matches our logo — purple gradient background (A78BFA to 4F46E5), white chat bubble with two lines, rounded corners. Save as assets/icon.png
+
+2. **Splash Screen**: Purple gradient background (#7C3AED), centered white logo, "TextCoach" text below. Configure in app.json splash settings.
+
+3. **App name & metadata in app.json:**
+   - name: "TextCoach"
+   - slug: "textcoach"
+   - version: "1.0.0"
+   - description: "Your AI texting coach for every awkward conversation"
+   - iOS bundleIdentifier: "com.textcoach.app"
+   - orientation: "portrait"
+
+4. **Error handling**: Add try-catch around all API calls, show user-friendly error messages instead of crashes.
+
+5. **Loading states**: Make sure every AI call shows a proper loading animation (the existing LoadDots component).
+
+6. **Empty states**: When there are no scripts/results yet, show helpful placeholder text instead of blank screens.
+
+7. **Keyboard handling**: Make sure textareas scroll into view when keyboard opens (KeyboardAvoidingView for React Native).
+
+
+## PROMPT 4B — EAS Build Setup
+
+Set up Expo Application Services (EAS) for building the iOS app:
+
+1. Install eas-cli: npm install -g eas-cli
+2. Create eas.json configuration:
+```json
+{
+  "cli": { "version": ">= 3.0.0" },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "ios": { "simulator": true }
+    },
+    "production": {
+      "ios": { "bundleIdentifier": "com.textcoach.app" }
+    }
+  }
+}
+```
+3. Add build scripts to package.json:
+   - "build:ios": "eas build --platform ios --profile production"
+   - "build:preview": "eas build --platform ios --profile preview"
+   - "submit:ios": "eas submit --platform ios"
+
+
+---
+
+
+# ═══════════════════════════════════════
+# ADIM 5: Son Kontroller
+# ═══════════════════════════════════════
+
+## PROMPT 5A — Final QA
+
+Run a final quality check on the app:
+
+1. Test all navigation flows: Home → each situation → Coach → back
+2. Test the AI integration: generate scripts, analyze text, practice mode
+3. Test share bar: Copy, WhatsApp, iMessage buttons
+4. Test usage limits: use 3 coach sessions, verify limit message appears
+5. Test Pro banner: verify it shows on all intended screens
+6. Test responsive design: verify it looks good at 375px and 430px width
+7. Fix any console errors or warnings
+8. Make sure all animations are smooth (no jank)
+9. Verify dark theme is consistent across all screens
+10. Test the onboarding flow from start to finish

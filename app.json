@@ -11,8 +11,9 @@
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F6F4FB"
+      "backgroundColor": "#0F0A1A"
     },
+    "description": "Your AI texting coach for every awkward conversation",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.textcoach"

@@ -8,16 +8,16 @@ import {
   FlatList,
   Platform,
   ActivityIndicator,
+  KeyboardAvoidingView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import * as Haptics from "expo-haptics";
 
 import { PRACTICE_SCENES } from "@/constants/data";
 import { streamResponse } from "@/lib/stream";
-import { useUser } from "@/lib/user-context";
+import { useUser, DAILY_LIMITS } from "@/lib/user-context";
 import DarkBackground from "@/components/DarkBackground";
 import IconGlass from "@/components/IconGlass";
 
@@ -43,7 +43,9 @@ const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
 
 export default function PracticeScreen() {
   const insets = useSafeAreaInsets();
-  const { incrementPractices } = useUser();
+  const { incrementPractices, consumeDailyUse, getRemainingUses } = useUser();
+  const remaining = getRemainingUses("practice");
+  const isLimited = remaining === 0;
   const inputRef = useRef<TextInput>(null);
 
   const [selectedScene, setSelectedScene] = useState<typeof PRACTICE_SCENES[0] | null>(null);
@@ -55,6 +57,7 @@ export default function PracticeScreen() {
   const [customPrompt, setCustomPrompt] = useState("");
 
   const handleSelectScene = (scene: typeof PRACTICE_SCENES[0]) => {
+    if (!consumeDailyUse("practice")) return;
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedScene(scene);
     setMessages([]);
@@ -132,10 +135,13 @@ export default function PracticeScreen() {
         <View style={[styles.sceneContent, { paddingTop: insets.top + webTop + 14, paddingBottom: 100 }]}>
           <View style={styles.titleRow}>
             <IconGlass name="message-circle" color="#F59E0B" size={40} />
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.title}>Practice Mode</Text>
               <Text style={styles.subtitle}>Rehearse before the real thing</Text>
             </View>
+            <Text style={styles.usageText}>
+              {isLimited ? "Limit reached" : `${remaining}/${DAILY_LIMITS.practice} free`}
+            </Text>
           </View>
 
           <View style={styles.sceneList}>
@@ -143,7 +149,7 @@ export default function PracticeScreen() {
               <Pressable
                 key={scene.label}
                 onPress={() => handleSelectScene(scene)}
-                style={({ pressed }) => [styles.sceneCard, { opacity: pressed ? 0.8 : 1 }]}
+                style={({ pressed }) => [styles.sceneCard, { opacity: isLimited ? 0.45 : pressed ? 0.8 : 1 }]}
               >
                 <IconGlass name={ICON_MAP[scene.icon] || "message-circle"} color={scene.color} size={42} />
                 <View style={{ flex: 1 }}>
@@ -165,18 +171,27 @@ export default function PracticeScreen() {
             onChangeText={setCustomPrompt}
           />
           <Pressable
-            onPress={() => customPrompt.trim() && handleSelectScene({ icon: "message-circle", label: "Custom", prompt: customPrompt.trim(), color: "#F59E0B" })}
-            disabled={!customPrompt.trim()}
-            style={({ pressed }) => [styles.startBtn, { opacity: !customPrompt.trim() ? 0.5 : pressed ? 0.9 : 1 }]}
+            onPress={() => !isLimited && customPrompt.trim() && handleSelectScene({ icon: "message-circle", label: "Custom", prompt: customPrompt.trim(), color: "#F59E0B" })}
+            disabled={!customPrompt.trim() || isLimited}
+            style={({ pressed }) => [styles.startBtn, { opacity: (!customPrompt.trim() && !isLimited) ? 0.5 : pressed ? 0.9 : 1 }]}
           >
             <LinearGradient
-              colors={["rgba(245,158,11,0.7)", "rgba(234,88,12,0.7)"]}
+              colors={isLimited ? ["rgba(244,63,94,0.6)", "rgba(225,29,72,0.6)"] : ["rgba(245,158,11,0.7)", "rgba(234,88,12,0.7)"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={StyleSheet.absoluteFill}
             />
-            <Feather name="message-circle" size={16} color="#fff" />
-            <Text style={styles.startBtnText}>Start Custom</Text>
+            {isLimited ? (
+              <>
+                <Feather name="shield" size={16} color="#fff" />
+                <Text style={styles.startBtnText}>Upgrade to Unlock</Text>
+              </>
+            ) : (
+              <>
+                <Feather name="message-circle" size={16} color="#fff" />
+                <Text style={styles.startBtnText}>Start Custom</Text>
+              </>
+            )}
           </Pressable>
         </View>
       </DarkBackground>
@@ -333,6 +348,12 @@ const styles = StyleSheet.create({
     marginTop: 14,
     marginBottom: 10,
     minHeight: 50,
+  },
+  usageText: {
+    fontSize: 11,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: "rgba(255,255,255,0.3)",
+    alignSelf: "flex-end",
   },
   startBtn: {
     borderRadius: 16,
