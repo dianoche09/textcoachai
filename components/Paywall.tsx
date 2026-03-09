@@ -8,27 +8,14 @@ import {
   Modal,
   Alert,
   Platform,
+  ActivityIndicator,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-
-interface Plan {
-  id: string;
-  label: string;
-  price: string;
-  period: string;
-  subtitle: string;
-  badge?: string;
-}
-
-const PLANS: Plan[] = [
-  { id: "weekly", label: "Weekly", price: "$6.99", period: "/wk", subtitle: "Try it out" },
-  { id: "monthly", label: "Monthly", price: "$14.99", period: "/mo", subtitle: "Save 46%" },
-  { id: "yearly", label: "Yearly", price: "$69.99", period: "/yr", subtitle: "Save 81%", badge: "BEST VALUE" },
-];
+import { useAdapty, type AdaptyProduct } from "@/lib/useAdapty";
 
 const FEATURES = [
   "Unlimited AI coaching scripts",
@@ -39,6 +26,12 @@ const FEATURES = [
   "Priority AI responses",
 ];
 
+const PLAN_CONFIG: Record<string, { label: string; subtitle: string; badge?: string }> = {
+  textcoach_weekly: { label: "Weekly", subtitle: "Try it out" },
+  textcoach_monthly: { label: "Monthly", subtitle: "Save 46%" },
+  textcoach_yearly: { label: "Yearly", subtitle: "Save 81%", badge: "BEST VALUE" },
+};
+
 interface PaywallProps {
   visible: boolean;
   onClose: () => void;
@@ -47,7 +40,8 @@ interface PaywallProps {
 
 export default function Paywall({ visible, onClose, onActivatePro }: PaywallProps) {
   const insets = useSafeAreaInsets();
-  const [selectedPlan, setSelectedPlan] = useState("yearly");
+  const { products, isLoading, isPurchasing, purchase, restore } = useAdapty();
+  const [selectedProductId, setSelectedProductId] = useState<string>("textcoach_yearly");
   const logoTapCount = useRef(0);
   const logoTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const webTop = Platform.OS === "web" ? 67 : 0;
@@ -67,21 +61,20 @@ export default function Paywall({ visible, onClose, onActivatePro }: PaywallProp
     }
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert(
-      "Available on iOS",
-      "Subscriptions are available in the iOS app. Download from the App Store to subscribe!",
-      [{ text: "Got it", style: "default" }]
-    );
+    const success = await purchase(selectedProductId);
+    if (success) {
+      onActivatePro();
+    }
   };
 
-  const handleRestore = () => {
-    Alert.alert("Restore Purchases", "No previous purchases found for this account.");
+  const handleRestore = async () => {
+    await restore();
   };
 
-  const handleSelectPlan = (planId: string) => {
-    setSelectedPlan(planId);
+  const handleSelectPlan = (productId: string) => {
+    setSelectedProductId(productId);
     if (Platform.OS !== "web") Haptics.selectionAsync();
   };
 
@@ -142,50 +135,60 @@ export default function Paywall({ visible, onClose, onActivatePro }: PaywallProp
           </View>
 
           <View style={styles.planStack}>
-            {PLANS.map((plan) => {
-              const isSelected = selectedPlan === plan.id;
-              return (
-                <Pressable
-                  key={plan.id}
-                  onPress={() => handleSelectPlan(plan.id)}
-                  style={[styles.planCard, isSelected && styles.planCardSelected]}
-                >
-                  {isSelected && (
-                    <LinearGradient
-                      colors={["rgba(139,92,246,0.15)", "rgba(99,102,241,0.08)"]}
-                      style={StyleSheet.absoluteFill}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                    />
-                  )}
-                  <View style={styles.planLeft}>
-                    <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
-                      {isSelected && <View style={styles.radioInner} />}
-                    </View>
-                    <View>
-                      <Text style={[styles.planLabel, isSelected && styles.planLabelSelected]}>{plan.label}</Text>
-                      <Text style={styles.planSubtitle}>{plan.subtitle}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.planRight}>
-                    {plan.badge && (
-                      <View style={styles.bestBadge}>
-                        <Text style={styles.bestBadgeText}>{plan.badge}</Text>
-                      </View>
+            {products.length > 0 ? (
+              products.map((product) => {
+                const isSelected = selectedProductId === product.vendorProductId;
+                const config = PLAN_CONFIG[product.vendorProductId] || { label: product.localizedTitle };
+                return (
+                  <Pressable
+                    key={product.vendorProductId}
+                    onPress={() => handleSelectPlan(product.vendorProductId)}
+                    style={[styles.planCard, isSelected && styles.planCardSelected]}
+                  >
+                    {isSelected && (
+                      <LinearGradient
+                        colors={["rgba(139,92,246,0.15)", "rgba(99,102,241,0.08)"]}
+                        style={StyleSheet.absoluteFill}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                      />
                     )}
-                    <View style={styles.planPriceRow}>
-                      <Text style={[styles.planPrice, isSelected && styles.planPriceSelected]}>{plan.price}</Text>
-                      <Text style={styles.planPeriod}>{plan.period}</Text>
+                    <View style={styles.planLeft}>
+                      <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
+                        {isSelected && <View style={styles.radioInner} />}
+                      </View>
+                      <View>
+                        <Text style={[styles.planLabel, isSelected && styles.planLabelSelected]}>{config.label}</Text>
+                        <Text style={styles.planSubtitle}>{config.subtitle}</Text>
+                      </View>
                     </View>
-                  </View>
-                </Pressable>
-              );
-            })}
+                    <View style={styles.planRight}>
+                      {config.badge && (
+                        <View style={styles.bestBadge}>
+                          <Text style={styles.bestBadgeText}>{config.badge}</Text>
+                        </View>
+                      )}
+                      <View style={styles.planPriceRow}>
+                        <Text style={[styles.planPrice, isSelected && styles.planPriceSelected]}>
+                          {product.localizedPrice}
+                        </Text>
+                        <Text style={styles.planPeriod}>/{product.subscriptionPeriod?.toLowerCase()}</Text>
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })
+            ) : (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color="#A78BFA" />
+              </View>
+            )}
           </View>
 
           <Pressable
             onPress={handleContinue}
-            style={({ pressed }) => [styles.ctaBtn, { opacity: pressed ? 0.9 : 1 }]}
+            disabled={isPurchasing}
+            style={({ pressed }) => [styles.ctaBtn, { opacity: isPurchasing || pressed ? 0.9 : 1 }]}
           >
             <LinearGradient
               colors={["#8B5CF6", "#6D28D9"]}
@@ -193,8 +196,14 @@ export default function Paywall({ visible, onClose, onActivatePro }: PaywallProp
               end={{ x: 1, y: 0 }}
               style={StyleSheet.absoluteFill}
             />
-            <Feather name="star" size={16} color="#fff" />
-            <Text style={styles.ctaText}>Start Free Trial</Text>
+            {isPurchasing ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <>
+                <Feather name="star" size={16} color="#fff" />
+                <Text style={styles.ctaText}>Subscribe Now</Text>
+              </>
+            )}
           </Pressable>
 
           <Pressable onPress={handleRestore} style={styles.restoreBtn}>
@@ -216,6 +225,11 @@ export default function Paywall({ visible, onClose, onActivatePro }: PaywallProp
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  loadingContainer: {
+    height: 200,
+    alignItems: "center",
+    justifyContent: "center",
   },
   closeRow: {
     flexDirection: "row",
