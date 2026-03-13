@@ -1,0 +1,19 @@
+
+> expo-app@1.0.0 server:dev
+> NODE_ENV=development tsx server/index.ts
+
+[1G[0KServing static Expo files with dynamic manifest routing
+Expo routing: Checking expo-platform header on / and /manifest
+express server serving on port 5000
+baseUrl https://a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+expsUrl a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+baseUrl https://a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+expsUrl a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+baseUrl https://a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+expsUrl a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+baseUrl https://a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+expsUrl a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+baseUrl https://a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+expsUrl a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+baseUrl https://a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev
+expsUrl a9f35ec7-9dd6-4403-bc84-e406bf38b569-00-1w1xki2v33sem.riker.replit.dev

@@ -1,0 +1,34 @@
+{
+  "en": {
+    "iphone-hero": {
+      "label": "AI Texting Coach",
+      "headline": "Say the\nright thing.",
+      "sub": "4 tones. Every situation.\nNo more second-guessing."
+    },
+    "iphone-coach": {
+      "label": "AI Coach",
+      "headline": "4 ways\nto say it.",
+      "sub": "Confident. Warm. Direct. Playful.\nPick the tone that fits."
+    },
+    "iphone-analyze": {
+      "label": "Conversation Analyzer",
+      "headline": "Read\nthe room.",
+      "sub": "Paste any chat. Get vibes,\nred flags, and what to say next."
+    },
+    "iphone-practice": {
+      "label": "Practice Mode",
+      "headline": "Practice\nbefore you send.",
+      "sub": "Role-play real scenarios.\nNail it before it matters."
+    },
+    "iphone-gamification": {
+      "label": "Streaks & Progress",
+      "headline": "Level up\nyour words.",
+      "sub": "Daily challenges, XP, badges.\nEvery text makes you better."
+    },
+    "iphone-more": {
+      "headline": "And so\nmuch more.",
+      "pills": ["Breakups", "Ask Out", "Get a Raise", "Set Boundaries", "Confront", "Negotiate", "First Dates", "Job Interviews"],
+      "coming_soon": ["Voice tone analysis", "Reply speed tips", "Personality insights"]
+    }
+  }
+}

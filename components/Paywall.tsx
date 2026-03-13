@@ -16,19 +16,20 @@ import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useAdapty, type AdaptyProduct } from "@/lib/useAdapty";
+import * as WebBrowser from "expo-web-browser";
+import { LEGAL_LINKS } from "@/constants/Legal";
 
 const FEATURES = [
-  "Unlimited AI coaching scripts",
-  "Text conversation analysis",
-  "Practice mode with AI roleplay",
-  "WhatsApp & iMessage direct share",
-  "Daily challenges & XP rewards",
+  "Unlimited AI writing suggestions",
+  "Advanced tone improvement",
+  "Grammar correction",
+  "AI-powered coaching",
 ];
 
 const PLAN_CONFIG: Record<string, { label: string; subtitle: string; badge?: string }> = {
-  textcoach_weekly: { label: "Weekly", subtitle: "Try it out" },
-  textcoach_monthly: { label: "Monthly", subtitle: "Save 46%" },
-  textcoach_yearly: { label: "Yearly", subtitle: "Save 81%", badge: "BEST VALUE" },
+  textcoach_weekly: { label: "Weekly Plan", subtitle: "Full access for 7 days" },
+  textcoach_monthly: { label: "Monthly Plan", subtitle: "Save 46% - Most flexible" },
+  textcoach_yearly: { label: "Yearly Plan (Best Value)", subtitle: "Save 81% - Best deal", badge: "BEST VALUE" },
 };
 
 interface PaywallProps {
@@ -113,12 +114,8 @@ export default function Paywall({ visible, onClose, onActivatePro }: PaywallProp
           contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + webBottom + 24 }]}
         >
           <View style={styles.hero}>
-            <Text style={styles.heroLabel}>TEXTCOACH PRO</Text>
-            <Text style={styles.heroTitle}>
-              {"Unlock "}
-              <Text style={styles.heroTitleAccent}>Unlimited</Text>
-            </Text>
-            <Text style={styles.heroSub}>Never hold back on what to say</Text>
+            <Text style={styles.heroTitle}>TextCoach Premium</Text>
+            <Text style={styles.heroSub}>Choose your plan</Text>
           </View>
 
           <View style={styles.featuresCard}>
@@ -138,6 +135,15 @@ export default function Paywall({ visible, onClose, onActivatePro }: PaywallProp
               products.map((product) => {
                 const isSelected = selectedProductId === product.vendorProductId;
                 const config = PLAN_CONFIG[product.vendorProductId] || { label: product.localizedTitle };
+
+                const getPeriodLabel = (period: string) => {
+                  const p = (period || "").toUpperCase();
+                  if (p.includes("Y")) return "year";
+                  if (p.includes("M")) return "month";
+                  if (p.includes("W")) return "week";
+                  return p.toLowerCase();
+                };
+
                 return (
                   <Pressable
                     key={product.vendorProductId}
@@ -171,7 +177,7 @@ export default function Paywall({ visible, onClose, onActivatePro }: PaywallProp
                         <Text style={[styles.planPrice, isSelected && styles.planPriceSelected]}>
                           {product.localizedPrice}
                         </Text>
-                        <Text style={styles.planPeriod}>/{product.subscriptionPeriod?.toLowerCase()}</Text>
+                        <Text style={styles.planPeriod}>/{getPeriodLabel(product.subscriptionPeriod)}</Text>
                       </View>
                     </View>
                   </Pressable>
@@ -209,12 +215,27 @@ export default function Paywall({ visible, onClose, onActivatePro }: PaywallProp
             <Text style={styles.restoreText}>Restore Purchases</Text>
           </Pressable>
 
-          <Text style={styles.legalText}>
-            Cancel anytime. By continuing you agree to our{" "}
-            <Text style={styles.legalLink}>Terms</Text>
-            {" & "}
-            <Text style={styles.legalLink}>Privacy Policy</Text>
-          </Text>
+          <View style={styles.legalBlock}>
+            <Text style={styles.legalInfoText}>
+              Payment will be charged to your Apple ID account at confirmation of purchase. Subscriptions automatically renew unless cancelled at least 24 hours before the end of the current period. You can manage or cancel your subscription in your Apple ID account settings.
+            </Text>
+          </View>
+
+          <View style={styles.legalLinksRow}>
+            <Text
+              style={styles.legalLink}
+              onPress={() => WebBrowser.openBrowserAsync(LEGAL_LINKS.TERMS)}
+            >
+              Terms of Use
+            </Text>
+            <Text style={styles.legalDivider}>|</Text>
+            <Text
+              style={styles.legalLink}
+              onPress={() => WebBrowser.openBrowserAsync(LEGAL_LINKS.PRIVACY)}
+            >
+              Privacy Policy
+            </Text>
+          </View>
         </ScrollView>
       </View>
     </Modal>
@@ -446,15 +467,32 @@ const styles = StyleSheet.create({
     fontFamily: "PlusJakartaSans_500Medium",
     color: "rgba(255,255,255,0.35)",
   },
-  legalText: {
-    fontSize: 10.5,
+  legalBlock: {
+    paddingHorizontal: 20,
+    marginTop: 20,
+    marginBottom: 16,
+  },
+  legalInfoText: {
+    fontSize: 11,
     fontFamily: "PlusJakartaSans_400Regular",
-    color: "rgba(255,255,255,0.2)",
+    color: "rgba(255,255,255,0.4)",
     textAlign: "center",
-    lineHeight: 15,
-    marginTop: 4,
+    lineHeight: 16,
+  },
+  legalLinksRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 20,
   },
   legalLink: {
-    color: "rgba(167,139,250,0.5)",
+    color: "#A78BFA",
+    textDecorationLine: "underline",
+    fontSize: 12,
+  },
+  legalDivider: {
+    color: "rgba(255,255,255,0.2)",
+    fontSize: 12,
   },
 });

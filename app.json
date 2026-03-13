@@ -16,7 +16,10 @@
     "description": "Your AI texting coach for every awkward conversation",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.textcoach"
+      "bundleIdentifier": "com.textcoach",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.textcoach",
@@ -43,6 +46,15 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "origin": "https://replit.com/"
+      },
+      "eas": {
+        "projectId": "f977fe0e-7b9c-4c65-8533-699362689f25"
+      }
+    },
+    "owner": "gurkankuzu"
   }
 }

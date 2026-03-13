@@ -11,6 +11,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
+import * as WebBrowser from "expo-web-browser";
+import { LEGAL_LINKS } from "@/constants/Legal";
 
 import { DAILY_CHALLENGES, BADGES } from "@/constants/data";
 import { useUser, DAILY_LIMITS } from "@/lib/user-context";
@@ -197,6 +199,22 @@ export default function ProfileScreen() {
               </View>
             );
           })}
+        </View>
+
+        <View style={styles.footer}>
+          <Text
+            style={styles.footerLink}
+            onPress={() => WebBrowser.openBrowserAsync(LEGAL_LINKS.TERMS)}
+          >
+            Terms of Use
+          </Text>
+          <View style={styles.footerDivider} />
+          <Text
+            style={styles.footerLink}
+            onPress={() => WebBrowser.openBrowserAsync(LEGAL_LINKS.PRIVACY)}
+          >
+            Privacy Policy
+          </Text>
         </View>
       </ScrollView>
     </DarkBackground>
@@ -448,5 +466,25 @@ const styles = StyleSheet.create({
     width: 1,
     height: 26,
     backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    marginTop: 32,
+    marginBottom: 20,
+    opacity: 0.6,
+  },
+  footerLink: {
+    fontSize: 12,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: "#A78BFA",
+    textDecorationLine: "underline",
+  },
+  footerDivider: {
+    width: 1,
+    height: 12,
+    backgroundColor: "rgba(255,255,255,0.2)",
   },
 });
